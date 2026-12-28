@@ -78,8 +78,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 05550ac5a9d1f5641886044899f01c03, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  type: 0
-  wallThickness: 0.5
+  category: 0
+  specificPrefabOverride: {fileID: 0}
   isOccupied: 0
 --- !u!1 &6764380882136200161
 GameObject:
@@ -106,13 +106,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6764380882136200161}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.38268343, z: 0, w: 0.92387956}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7082996359000449911}
-  m_LocalEulerAnglesHint: {x: 0, y: 45, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &842268567197656333
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -125,8 +125,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 05550ac5a9d1f5641886044899f01c03, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  type: 0
-  wallThickness: 0.5
+  category: 1
+  specificPrefabOverride: {fileID: 0}
   isOccupied: 0
 --- !u!1 &8255892996758352682
 GameObject:
@@ -172,8 +172,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 05550ac5a9d1f5641886044899f01c03, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  type: 0
-  wallThickness: 0.5
+  category: 0
+  specificPrefabOverride: {fileID: 0}
   isOccupied: 0
 --- !u!1001 &2856488277307245894
 PrefabInstance:
@@ -241,7 +241,7 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 877d93206b2559e48bce94f22f671aaf,
         type: 3}
       propertyPath: m_Name
-      value: Env_Floor_Tri_5x5
+      value: Tile_Floor_Corner_5x5
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 877d93206b2559e48bce94f22f671aaf,
         type: 3}
