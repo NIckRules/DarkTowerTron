@@ -18,6 +18,7 @@
     "Assets/Data/Waves/WA_Gauntlet_03_Vanguard.asset"
   ],
   "autoBakeWalls": true,
+  "closeEntryBackWall": true,
   "southWallHeightScale": 0.28,
   "grid": [
     "####X####",

@@ -127,7 +127,9 @@ namespace DarkTowerTron.Gameplay.Enemies
             if (activePalette != null)
             {
                 _staggerColor = activePalette.staggerColor;
+                if (_staggerColor.a <= 0.01f) _staggerColor.a = 1f;
                 _hitColor = activePalette.hitFlashColor;
+                if (_hitColor.a <= 0.01f) _hitColor.a = 1f;
             }
             else
             {
@@ -201,7 +203,12 @@ namespace DarkTowerTron.Gameplay.Enemies
         public void StartStaggerEffect()
         {
             if (profile == null) return;
+            if (!_colorsInitialized) InitializeColors();
+            if (_staggerColor.a <= 0.01f) _staggerColor = Color.yellow;
+
             KillTween();
+            // Apply stagger color immediately on frame 0 so the flash is unmistakable even on fast kills
+            SetAllColors(_staggerColor);
 
             float lerpVal = 0f;
             _flashTween = DOTween.To(() => lerpVal, x => lerpVal = x, 1f, profile.staggerPulseDuration / 2f)

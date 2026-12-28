@@ -158,6 +158,8 @@ namespace DarkTowerTron.Gameplay.Player.Bot
                     float score = (config.persona == BotPersona.StaggerHunter && target.IsStaggered)
                         ? dist * 0.1f
                         : dist;
+                    if (!HasLineOfSight(target))
+                        score += 30f;
 
                     if (score < bestScore)
                     {
@@ -308,12 +310,23 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             }
             else
             {
-                Vector3 strafe = new Vector3(-dir.z, 0f, dir.x) * _strafeSign;
-                Vector3 desired = dist > config.preferredCombatRange ? (dir + strafe * 0.3f).normalized : (dir * 0.5f + strafe * 0.85f).normalized;
-                Vector3 steered = ApplyObstacleAvoidance(desired, 2.5f, avoidVoidEdges: true);
-                MoveInput = new Vector2(steered.x, steered.z);
-                FireSecondary = true;
-                FirePrimary = dist <= 3.0f;
+                bool hasLoS = HasLineOfSight(_cachedTarget);
+                if (!hasLoS)
+                {
+                    Vector3 steered = ApplyObstacleAvoidance(dir, 2.5f, avoidVoidEdges: true);
+                    MoveInput = new Vector2(steered.x, steered.z);
+                    FireSecondary = false;
+                    FirePrimary = false;
+                }
+                else
+                {
+                    Vector3 strafe = new Vector3(-dir.z, 0f, dir.x) * _strafeSign;
+                    Vector3 desired = dist > config.preferredCombatRange ? (dir + strafe * 0.3f).normalized : (dir * 0.5f + strafe * 0.85f).normalized;
+                    Vector3 steered = ApplyObstacleAvoidance(desired, 2.5f, avoidVoidEdges: true);
+                    MoveInput = new Vector2(steered.x, steered.z);
+                    FireSecondary = true;
+                    FirePrimary = dist <= 3.0f;
+                }
             }
 
             TryDefensiveDash();
@@ -348,7 +361,8 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             {
                 bool waveActive = ServiceLocator.TryGet<IWaveService>(out var ws) && ws.IsWaveActive;
                 float distToTarget = Vector3.Distance(transform.position, _cachedTarget.transform.position);
-                if (waveActive || distToTarget <= config.engageRadius)
+                bool hasLoS = HasLineOfSight(_cachedTarget);
+                if ((hasLoS && (waveActive || distToTarget <= config.engageRadius)) || (HasCompletedWaypoints && waveActive))
                 {
                     RunStaggerHunter();
                     return;
@@ -410,6 +424,16 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             if (config.aimNoiseDegrees <= 0f) return dir;
             float yaw = (float)(_rng.NextDouble() * 2.0 - 1.0) * config.aimNoiseDegrees;
             return (Quaternion.Euler(0f, yaw, 0f) * dir).normalized;
+        }
+
+        private bool HasLineOfSight(ICombatTarget target)
+        {
+            if (target == null || target.transform == null) return false;
+            int wallMask = GameConstants.LAYER_WALL >= 0 ? (1 << GameConstants.LAYER_WALL) : 0;
+            if (wallMask == 0) return true;
+            Vector3 from = transform.position + Vector3.up * 1.0f;
+            Vector3 to = target.transform.position + Vector3.up * 1.0f;
+            return !UnityEngine.Physics.Linecast(from, to, wallMask, QueryTriggerInteraction.Ignore);
         }
 
         private static bool IsTargetDead(ICombatTarget target)

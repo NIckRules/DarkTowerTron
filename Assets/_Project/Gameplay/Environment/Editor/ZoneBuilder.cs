@@ -323,9 +323,9 @@ namespace DarkTowerTron.Gameplay.Editor
                 }
 
                 // Open only the preferred exterior doorway socket on E and X (preserving side walls on protruding alcoves)
-                OpenDoorwaySockets(entryCell, entryOutDir, tileLookup, cellChars, root.transform);
+                OpenDoorwaySockets(entryCell, entryOutDir, tileLookup, cellChars, root.transform, openExterior: !bp.closeEntryBackWall);
                 if (validation.HasExit)
-                    OpenDoorwaySockets(exitCell, exitOutDir, tileLookup, cellChars, root.transform);
+                    OpenDoorwaySockets(exitCell, exitOutDir, tileLookup, cellChars, root.transform, openExterior: true);
 
                 // Place optional ArenaGates on Entry and Exit doorways when waves are configured
                 bool hasWaves = bp.waveAssetPaths != null && bp.waveAssetPaths.Length > 0;
@@ -569,11 +569,12 @@ namespace DarkTowerTron.Gameplay.Editor
             Vector2Int outwardWorldDir,
             Dictionary<Vector2Int, TileInfo> tileLookup,
             Dictionary<Vector2Int, char> floorCells,
-            Transform zoneRoot)
+            Transform zoneRoot,
+            bool openExterior = true)
         {
             Vector2Int outwardGridDelta = new Vector2Int(outwardWorldDir.x, -outwardWorldDir.y);
 
-            if (tileLookup.TryGetValue(cell, out TileInfo doorTile) && doorTile != null && doorTile.sockets != null)
+            if (openExterior && tileLookup.TryGetValue(cell, out TileInfo doorTile) && doorTile != null && doorTile.sockets != null)
             {
                 Vector3 tileLocal = zoneRoot.InverseTransformPoint(doorTile.transform.position);
                 foreach (var socket in doorTile.sockets)

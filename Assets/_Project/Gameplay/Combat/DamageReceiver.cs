@@ -57,14 +57,14 @@ namespace DarkTowerTron.Gameplay.Combat
         // IDamageable Implementation
         public bool IsDead => _vitality != null && _vitality.IsDead;
 
-        public bool IsStaggered => _stagger != null && _stagger.IsStaggered;
+        public bool IsStaggered => Stagger != null && Stagger.IsStaggered;
 
         // ICombatTarget Implementation
         public bool KeepPlayerGrounded => _keepPlayerGrounded;
 
-        // Module Accessors
-        public VitalityModule Vitality => _vitality;
-        public StaggerModule Stagger => _stagger;
+        // Module Accessors (lazy-resolved so callers subscribing in OnEnable before DamageReceiver.Awake still bind cleanly)
+        public VitalityModule Vitality => _vitality != null ? _vitality : (_vitality = GetComponent<VitalityModule>());
+        public StaggerModule Stagger => _stagger != null ? _stagger : (_stagger = GetComponent<StaggerModule>());
 
         // --- LIFECYCLE ---
 

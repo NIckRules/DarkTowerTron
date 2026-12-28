@@ -46,6 +46,7 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
 
         public string[] waveAssetPaths = Array.Empty<string>();
         public bool autoBakeWalls = true;
+        public bool closeEntryBackWall = false;
         public float southWallHeightScale = 1f;
         public string[] grid = Array.Empty<string>();
 

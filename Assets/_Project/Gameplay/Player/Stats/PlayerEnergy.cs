@@ -11,6 +11,9 @@ namespace DarkTowerTron.Gameplay.Player
         [Header("Broadcasting")]
         [SerializeField] private FloatFloatEventChannelSO _focusEvent; // Replaces OnFocusChanged
 
+        [Header("Settings")]
+        [SerializeField, Range(0f, 1f)] private float _startingFocusRatio = 0.5f;
+
         [Header("Listening")]
         [SerializeField] private EnemyKilledEventChannelSO _enemyKilledEvent; // Replaces OnEnemyKilled
         [SerializeField] private VoidEventChannelSO _playerDiedEvent;         // Replaces OnPlayerDied
@@ -32,7 +35,7 @@ namespace DarkTowerTron.Gameplay.Player
         private void Start()
         {
             if (_stats == null) return;
-            _currentFocus = _stats.MaxFocus;
+            _currentFocus = _stats.MaxFocus * _startingFocusRatio;
             UpdateUI();
         }
 
