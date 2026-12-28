@@ -7,7 +7,7 @@ using DarkTowerTron.Core.Services;
 namespace DarkTowerTron.Systems.UI
 {
     [RequireComponent(typeof(CanvasGroup))]
-    public abstract class UIView : MonoBehaviour
+    public class UIView : MonoBehaviour
     {
         [Header("Configuration")]
         public bool hideOnAwake = true;
@@ -30,14 +30,20 @@ namespace DarkTowerTron.Systems.UI
 
         // --- Lifecycle ---
 
+        private void EnsureInitialized()
+        {
+            if (_canvasGroup == null) _canvasGroup = GetComponent<CanvasGroup>();
+            if (_canvasGroup == null) _canvasGroup = gameObject.AddComponent<CanvasGroup>();
+        }
+
         protected virtual void Awake()
         {
-            _canvasGroup = GetComponent<CanvasGroup>();
+            EnsureInitialized();
 
-            if (hideOnAwake)
+            // Do not re-hide if Show() is what just activated this inactive GameObject
+            if (hideOnAwake && !_isOpen)
             {
-                _isOpen = false;
-                _canvasGroup.alpha = 0;
+                _canvasGroup.alpha = 0f;
                 _canvasGroup.interactable = false;
                 _canvasGroup.blocksRaycasts = false;
                 gameObject.SetActive(false);
@@ -46,13 +52,15 @@ namespace DarkTowerTron.Systems.UI
 
         protected virtual void Start()
         {
-            _audioService = ServiceLocator.Get<IAudioService>();
+            ServiceLocator.TryGet(out _audioService);
         }
 
         // --- Public API ---
 
         public virtual void Show()
         {
+            EnsureInitialized();
+            if (_audioService == null) ServiceLocator.TryGet(out _audioService);
 
             if (_isOpen) return;
             _isOpen = true;
@@ -94,6 +102,7 @@ namespace DarkTowerTron.Systems.UI
 
         public virtual void Hide()
         {
+            EnsureInitialized();
             if (!_isOpen) return;
             _isOpen = false;
 
@@ -110,6 +119,18 @@ namespace DarkTowerTron.Systems.UI
             _canvasGroup.DOFade(0f, animationDuration * 0.5f)
                 .SetUpdate(true)
                 .OnComplete(() => gameObject.SetActive(false));
+        }
+
+        public void HideImmediate()
+        {
+            EnsureInitialized();
+            _isOpen = false;
+            _canvasGroup.DOKill();
+            transform.DOKill();
+            _canvasGroup.alpha = 0f;
+            _canvasGroup.interactable = false;
+            _canvasGroup.blocksRaycasts = false;
+            gameObject.SetActive(false);
         }
 
         /// <summary>

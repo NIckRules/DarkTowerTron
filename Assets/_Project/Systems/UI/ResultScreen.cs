@@ -20,9 +20,7 @@ namespace DarkTowerTron.Systems.UI
         private void OnEnable()
         {
             // 1. Get Service
-            var scoreService = ServiceLocator.Get<IScoreService>();
-
-            if (scoreService == null)
+            if (!ServiceLocator.TryGet<IScoreService>(out var scoreService) || scoreService == null)
             {
                 // Fallback for UI testing without services
                 if (scoreText) scoreText.text = "0";

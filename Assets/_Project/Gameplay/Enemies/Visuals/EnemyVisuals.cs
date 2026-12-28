@@ -4,6 +4,7 @@ using System.Collections;
 using DarkTowerTron.Core.Data;
 using DarkTowerTron.Core.Debugging;
 using DarkTowerTron.Core.Services;
+using DarkTowerTron.Gameplay.Visuals;
 using DarkTowerTron.Systems.Visuals; // Access IPaletteService
 
 namespace DarkTowerTron.Gameplay.Enemies
@@ -24,7 +25,11 @@ namespace DarkTowerTron.Gameplay.Enemies
         // Internal
         private MaterialPropertyBlock _propBlock;
         private static readonly int BaseColorID = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorID = Shader.PropertyToID("_Color");
         private static readonly int EmissionColorID = Shader.PropertyToID("_EmissionColor");
+
+        private PaletteReceiver _paletteReceiver;
+        private bool _colorsInitialized = false;
 
         // State
         private Color[] _baseColors; // Snapshot of original colors per renderer
@@ -43,8 +48,30 @@ namespace DarkTowerTron.Gameplay.Enemies
                 GameLogger.LogWarning(LogChannel.AI, $"[EnemyVisuals] No Renderers found on {name}", gameObject);
             }
 
+            _paletteReceiver = GetComponent<PaletteReceiver>();
             _baseColors = new Color[_renderers.Length];
             _propBlock = new MaterialPropertyBlock();
+        }
+
+        private void OnEnable()
+        {
+            if (ServiceLocator.TryGet<IPaletteService>(out var service) && service != null)
+            {
+                service.OnPaletteChanged += HandlePaletteChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (ServiceLocator.TryGet<IPaletteService>(out var service) && service != null)
+            {
+                service.OnPaletteChanged -= HandlePaletteChanged;
+            }
+        }
+
+        private void HandlePaletteChanged()
+        {
+            InitializeColors();
         }
 
         private void Start()
@@ -56,7 +83,12 @@ namespace DarkTowerTron.Gameplay.Enemies
                 return;
             }
 
-            // We wait one frame to ensure PaletteReceiver has finished applying the theme colors.
+            if (!_colorsInitialized)
+            {
+                InitializeColors();
+            }
+
+            // Re-sync one frame later in case PaletteService.Start() applied the initial palette on frame 1.
             StartCoroutine(InitializeColorsNextFrame());
         }
 
@@ -68,6 +100,16 @@ namespace DarkTowerTron.Gameplay.Enemies
 
         public void InitializeColors()
         {
+            if (_propBlock == null) _propBlock = new MaterialPropertyBlock();
+            if (_baseColors == null || _baseColors.Length != _renderers.Length)
+                _baseColors = new Color[_renderers.Length];
+
+            // Ensure PaletteReceiver has populated MaterialPropertyBlocks before snapshotting (e.g. pooled OnSpawn before Start).
+            if (_paletteReceiver != null)
+            {
+                _paletteReceiver.ManualRefresh();
+            }
+
             // 1. Resolve Palette Settings
             PaletteDefinitionSO activePalette = paletteOverride;
             
@@ -89,28 +131,48 @@ namespace DarkTowerTron.Gameplay.Enemies
                 _hitColor = Color.white;
             }
 
-            // 2. Snapshot current state (The colors set by PaletteReceiver)
+            // 2. Snapshot current state
             for (int i = 0; i < _renderers.Length; i++)
             {
                 Renderer r = _renderers[i];
                 if (r == null) continue;
 
-                r.GetPropertyBlock(_propBlock);
+                Color resolvedColor = Color.white;
+                bool found = false;
 
-                // Prioritize PropertyBlock color (set by Receiver), then Material color
-                if (!_propBlock.isEmpty && _propBlock.GetColor(BaseColorID) != Color.clear)
+                if (_paletteReceiver != null)
                 {
-                    _baseColors[i] = _propBlock.GetColor(BaseColorID);
+                    r.GetPropertyBlock(_propBlock);
+                    if (!_propBlock.isEmpty)
+                    {
+                        Color baseProp = _propBlock.GetColor(BaseColorID);
+                        Color colorProp = _propBlock.GetColor(ColorID);
+                        if (baseProp != Color.clear)
+                        {
+                            resolvedColor = baseProp;
+                            found = true;
+                        }
+                        else if (colorProp != Color.clear)
+                        {
+                            resolvedColor = colorProp;
+                            found = true;
+                        }
+                    }
                 }
-                else if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(BaseColorID))
+
+                if (!found && r.sharedMaterial != null)
                 {
-                    _baseColors[i] = r.sharedMaterial.GetColor(BaseColorID);
+                    if (r.sharedMaterial.HasProperty(BaseColorID))
+                        resolvedColor = r.sharedMaterial.GetColor(BaseColorID);
+                    else if (r.sharedMaterial.HasProperty(ColorID))
+                        resolvedColor = r.sharedMaterial.GetColor(ColorID);
                 }
-                else
-                {
-                    _baseColors[i] = Color.white;
-                }
+
+                _baseColors[i] = resolvedColor;
             }
+
+            _colorsInitialized = true;
+            ApplyBaseColors();
         }
 
         // --- VISUAL FX METHODS ---
@@ -168,7 +230,17 @@ namespace DarkTowerTron.Gameplay.Enemies
         {
             KillTween();
 
-            // Restore individual base colors
+            if (!_colorsInitialized)
+            {
+                InitializeColors();
+                return;
+            }
+
+            ApplyBaseColors();
+        }
+
+        private void ApplyBaseColors()
+        {
             for (int i = 0; i < _renderers.Length; i++)
             {
                 ApplyColorToRenderer(_renderers[i], _baseColors[i]);
@@ -193,13 +265,15 @@ namespace DarkTowerTron.Gameplay.Enemies
         private void ApplyColorToRenderer(Renderer r, Color c)
         {
             if (r == null) return;
-            
+
             r.GetPropertyBlock(_propBlock);
-            _propBlock.SetColor(BaseColorID, c);
-            
-            // Optional: Also boost emission for the flash effect?
-            // _propBlock.SetColor(EmissionColorID, c * 1.5f); 
-            
+            if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(BaseColorID))
+                _propBlock.SetColor(BaseColorID, c);
+            else if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(ColorID))
+                _propBlock.SetColor(ColorID, c);
+            else
+                _propBlock.SetColor(BaseColorID, c);
+
             r.SetPropertyBlock(_propBlock);
         }
 
