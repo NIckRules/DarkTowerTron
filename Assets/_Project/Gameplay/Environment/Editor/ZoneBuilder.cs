@@ -162,6 +162,7 @@ namespace DarkTowerTron.Gameplay.Editor
                 Zone zone = root.AddComponent<Zone>();
                 zone.zoneID = bp.zoneId;
                 zone.tileSize = bp.tileSize;
+                zone.southWallHeightScale = bp.southWallHeightScale;
                 if (!string.IsNullOrWhiteSpace(bp.musicProfilePath))
                 {
                     var music = AssetDatabase.LoadAssetAtPath<MusicProfileSO>(bp.musicProfilePath);
@@ -326,24 +327,23 @@ namespace DarkTowerTron.Gameplay.Editor
                 if (validation.HasExit)
                     OpenDoorwaySockets(exitCell, exitOutDir, tileLookup, cellChars, root.transform);
 
-                // Place optional ArenaGate at Exit doorway when waves are configured
+                // Place optional ArenaGates on Entry and Exit doorways when waves are configured
                 bool hasWaves = bp.waveAssetPaths != null && bp.waveAssetPaths.Length > 0;
-                if (hasWaves && validation.HasExit && gatePrefab != null)
+                if (hasWaves && gatePrefab != null)
                 {
-                    Vector3 exitPos = ZoneBlueprintValidator.CellToLocalPosition(exitCell.y, exitCell.x, rows, maxCols, bp.tileSize);
-                    Vector3 outward = new Vector3(exitOutDir.x, 0f, exitOutDir.y).normalized;
-                    int exitNeighbors = CountCardinalNeighbors(exitCell, cellChars);
-                    // On protruding exit alcoves (1 neighbor), lock the inward edge so the X tile stays a safe Victory pad behind the gate
-                    Vector3 gateOffset = exitNeighbors == 1
-                        ? -outward * (bp.tileSize * 0.5f)
-                        : outward * (bp.tileSize * 0.5f);
-                    GameObject gateGo = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, root.transform);
-                    gateGo.name = "Gate_Exit";
-                    gateGo.transform.localPosition = exitPos + gateOffset;
-                    gateGo.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
-                    var gateComp = gateGo.GetComponent<ArenaGate>();
-                    if (gateComp != null)
-                        gates.Add(gateComp);
+                    if (validation.HasEntry)
+                    {
+                        var entryGate = PlaceDoorGate(gatePrefab, root.transform, "Gate_Entry", entryCell, entryOutDir, rows, maxCols, bp.tileSize, cellChars);
+                        if (entryGate != null)
+                            gates.Add(entryGate);
+                    }
+
+                    if (validation.HasExit)
+                    {
+                        var exitGate = PlaceDoorGate(gatePrefab, root.transform, "Gate_Exit", exitCell, exitOutDir, rows, maxCols, bp.tileSize, cellChars);
+                        if (exitGate != null)
+                            gates.Add(exitGate);
+                    }
                 }
 
                 if (bp.autoBakeWalls)
@@ -395,13 +395,14 @@ namespace DarkTowerTron.Gameplay.Editor
 
                         var trigGo = new GameObject("EncounterTrigger");
                         trigGo.transform.SetParent(root.transform, false);
-                        trigGo.transform.localPosition = new Vector3(localBounds.center.x, 1.5f, localBounds.center.z);
+                        Bounds interiorBounds = ComputeInteriorBounds(cellChars, rows, maxCols, bp.tileSize, localBounds);
+                        trigGo.transform.localPosition = new Vector3(interiorBounds.center.x, 1.5f, interiorBounds.center.z);
                         var box = trigGo.AddComponent<BoxCollider>();
                         box.isTrigger = true;
                         box.size = new Vector3(
-                            Mathf.Max(bp.tileSize, localBounds.size.x - bp.tileSize * 1.5f),
+                            Mathf.Max(bp.tileSize, interiorBounds.size.x - 3.0f),
                             3f,
-                            Mathf.Max(bp.tileSize, localBounds.size.z - bp.tileSize * 1.5f));
+                            Mathf.Max(bp.tileSize, interiorBounds.size.z - 3.0f));
 
                         var trigger = trigGo.AddComponent<EncounterTrigger>();
                         SerializedObject trigSO = new SerializedObject(trigger);
@@ -490,6 +491,67 @@ namespace DarkTowerTron.Gameplay.Editor
                     return new Vector2Int(d.x, -d.y);
             }
             return preferredFallback;
+        }
+
+        private static ArenaGate PlaceDoorGate(
+            GameObject gatePrefab,
+            Transform parent,
+            string gateName,
+            Vector2Int cell,
+            Vector2Int outDir,
+            int rows,
+            int maxCols,
+            float tileSize,
+            Dictionary<Vector2Int, char> floorCells)
+        {
+            Vector3 cellPos = ZoneBlueprintValidator.CellToLocalPosition(cell.y, cell.x, rows, maxCols, tileSize);
+            Vector3 outward = new Vector3(outDir.x, 0f, outDir.y).normalized;
+            int neighbors = CountCardinalNeighbors(cell, floorCells);
+            // On protruding alcoves (1 neighbor), lock the inward edge so the E/X tile stays outside the combat box
+            Vector3 gateOffset = neighbors == 1
+                ? -outward * (tileSize * 0.5f)
+                : outward * (tileSize * 0.5f);
+            GameObject gateGo = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, parent);
+            gateGo.name = gateName;
+            gateGo.transform.localPosition = cellPos + gateOffset;
+            gateGo.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
+            return gateGo.GetComponent<ArenaGate>();
+        }
+
+        private static Bounds ComputeInteriorBounds(
+            Dictionary<Vector2Int, char> floorCells,
+            int rows,
+            int maxCols,
+            float tileSize,
+            Bounds fallback)
+        {
+            bool hasInterior = false;
+            float minX = 0f, maxX = 0f, minZ = 0f, maxZ = 0f;
+
+            foreach (var kvp in floorCells)
+            {
+                if (kvp.Value == 'E' || kvp.Value == 'X') continue;
+                Vector3 pos = ZoneBlueprintValidator.CellToLocalPosition(kvp.Key.y, kvp.Key.x, rows, maxCols, tileSize);
+                if (!hasInterior)
+                {
+                    minX = maxX = pos.x;
+                    minZ = maxZ = pos.z;
+                    hasInterior = true;
+                }
+                else
+                {
+                    if (pos.x < minX) minX = pos.x;
+                    if (pos.x > maxX) maxX = pos.x;
+                    if (pos.z < minZ) minZ = pos.z;
+                    if (pos.z > maxZ) maxZ = pos.z;
+                }
+            }
+
+            if (!hasInterior) return fallback;
+
+            var center = new Vector3((minX + maxX) * 0.5f, 0f, (minZ + maxZ) * 0.5f);
+            var size = new Vector3((maxX - minX) + tileSize, 3f, (maxZ - minZ) + tileSize);
+            return new Bounds(center, size);
         }
 
         private static int CountCardinalNeighbors(Vector2Int cell, Dictionary<Vector2Int, char> floorCells)

@@ -24,6 +24,7 @@ namespace DarkTowerTron.Gameplay.Player
 
         // --- PUBLIC DATA ---
         public string ControllerId => "Human";
+        public bool IsUsingMouseAim { get; private set; }
         public Vector2 MoveInput { get; private set; }
         public Vector3 LookDirection { get; private set; } 
         public bool FirePrimary { get; private set; }   
@@ -118,15 +119,17 @@ namespace DarkTowerTron.Gameplay.Player
             Vector2 stick = _aimGamepadAction.action.ReadValue<Vector2>();
             if (stick.sqrMagnitude > 0.05f)
             {
+                IsUsingMouseAim = false;
                 LookDirection = new Vector3(stick.x, 0, stick.y).normalized;
                 return; 
             }
 
+            IsUsingMouseAim = true;
             Vector2 mousePos = _aimMouseAction.action.ReadValue<Vector2>();
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
             Ray ray = _cam.ScreenPointToRay(mousePos);
-            Plane ground = new Plane(Vector3.up, Vector3.zero);
+            Plane ground = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
 
             if (ground.Raycast(ray, out float enter))
             {

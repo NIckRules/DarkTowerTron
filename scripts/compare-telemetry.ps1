@@ -67,7 +67,7 @@ if ($groups.Count -gt 0) {
         [PSCustomObject]@{
             Controller   = $g.Name
             Runs         = $g.Count
-            SurvivalPct  = [math]::Round((($g.Group | Where-Object { $_.Survived }).Count / $g.Count) * 100.0, 1)
+            SurvivalPct  = [math]::Round((@($g.Group | Where-Object { $_.Survived }).Count / $g.Count) * 100.0, 1)
             AvgDurationS = [math]::Round(($g.Group | Measure-Object DurationS -Average).Average, 2)
             AvgKills     = [math]::Round(($g.Group | Measure-Object Kills -Average).Average, 2)
             AvgStaggerP  = [math]::Round(($g.Group | Measure-Object StaggerPct -Average).Average, 1)

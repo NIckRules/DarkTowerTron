@@ -23,6 +23,7 @@ namespace DarkTowerTron.Gameplay.Player
 
         protected PlayerStats _stats;
         protected TargetScanner _scanner;
+        protected PlayerInputHandler _inputHandler;
 
         protected float _timer;
         protected float _bufferTimer;
@@ -35,6 +36,7 @@ namespace DarkTowerTron.Gameplay.Player
         {
             _scanner = GetComponent<TargetScanner>();
             _stats = GetComponent<PlayerStats>();
+            _inputHandler = GetComponent<PlayerInputHandler>();
         }
 
         public void SetFiring(bool state)
@@ -81,6 +83,14 @@ namespace DarkTowerTron.Gameplay.Player
         protected Vector3 GetAimDirection()
         {
             if (firePoint == null) return transform.forward;
+
+            // Mouse aim shoots strictly where the cursor points so players can lead moving targets freely.
+            if (_inputHandler != null && _inputHandler.enabled && _inputHandler.IsUsingMouseAim)
+            {
+                Vector3 flatDir = transform.forward;
+                flatDir.y = 0f;
+                return flatDir.sqrMagnitude > 0.001f ? flatDir.normalized : Vector3.forward;
+            }
 
             // 1. HARD LOCK
             if (_scanner != null && _scanner.CurrentTarget != null)

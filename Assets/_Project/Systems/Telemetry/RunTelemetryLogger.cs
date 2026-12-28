@@ -282,6 +282,7 @@ namespace DarkTowerTron.Systems.Telemetry
             EmitSample();
 
             float duration = Mathf.Max(0f, _elapsed);
+            if (!survived && _timeToFirstDeath < 0f) _timeToFirstDeath = duration;
             var summary = new RunTelemetrySummary
             {
                 type = "summary",

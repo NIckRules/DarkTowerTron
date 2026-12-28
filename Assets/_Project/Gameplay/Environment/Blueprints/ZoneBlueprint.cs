@@ -46,6 +46,7 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
 
         public string[] waveAssetPaths = Array.Empty<string>();
         public bool autoBakeWalls = true;
+        public float southWallHeightScale = 1f;
         public string[] grid = Array.Empty<string>();
 
         public static ZoneBlueprint FromJson(string json)
@@ -64,6 +65,7 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
         public void ApplyDefaults()
         {
             if (tileSize <= 0f) tileSize = 5f;
+            if (southWallHeightScale <= 0f || southWallHeightScale > 1f) southWallHeightScale = 1f;
             if (string.IsNullOrWhiteSpace(floorPrefabPath)) floorPrefabPath = DefaultFloorPrefab;
             if (string.IsNullOrWhiteSpace(cornerPrefabPath)) cornerPrefabPath = DefaultCornerPrefab;
             if (string.IsNullOrWhiteSpace(wallStraightPrefabPath)) wallStraightPrefabPath = DefaultWallStraightPrefab;

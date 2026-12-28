@@ -27,6 +27,9 @@ namespace DarkTowerTron.Gameplay.Environment
 
         [Header("Building Blocks")]
         public float tileSize = 5f;
+        [Range(0.1f, 1f)]
+        [Tooltip("Visual height multiplier for South-facing perimeter walls (colliders remain full height).")]
+        public float southWallHeightScale = 1f;
         [Tooltip("Define which prefab spawns for each socket type.")]
         public List<WallDefinition> wallSet = new List<WallDefinition>();
 

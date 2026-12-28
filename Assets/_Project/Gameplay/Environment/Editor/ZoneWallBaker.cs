@@ -70,6 +70,21 @@ namespace DarkTowerTron.Gameplay.Editor
                                 newWall.transform.position = socket.transform.position;
                                 newWall.transform.rotation = socket.transform.rotation;
 
+                                if (zone.southWallHeightScale > 0f && zone.southWallHeightScale < 0.99f && direction.y < 0)
+                                {
+                                    Vector3 s = newWall.transform.localScale;
+                                    newWall.transform.localScale = new Vector3(s.x, s.y * zone.southWallHeightScale, s.z);
+
+                                    // Keep straight wall collision full height so bullets and hovering enemies cannot pass over the low parapet.
+                                    if (newWall.TryGetComponent<BoxCollider>(out var box))
+                                    {
+                                        Vector3 size = box.size;
+                                        Vector3 center = box.center;
+                                        box.size = new Vector3(size.x, size.y / zone.southWallHeightScale, size.z);
+                                        box.center = new Vector3(center.x, center.y / zone.southWallHeightScale, center.z);
+                                    }
+                                }
+
                                 globalWallCount++;
                                 string socketID = socket.name.Replace("Socket_", "");
                                 newWall.name = $"Wall_{tileID}_{socketID}_{globalWallCount:000}";

@@ -63,7 +63,7 @@ GameObject:
   - component: {fileID: 8935501155010827598}
   - component: {fileID: 6800928015375942299}
   - component: {fileID: 3836102539506718755}
-  m_Layer: 0
+  m_Layer: 11
   m_Name: Laser_Wall
   m_TagString: Untagged
   m_Icon: {fileID: 0}

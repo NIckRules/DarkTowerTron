@@ -4,6 +4,7 @@ using System.Collections;
 using DarkTowerTron.Core.Data;
 using DarkTowerTron.Core.Debugging;
 using DarkTowerTron.Core.Services;
+using DarkTowerTron.Gameplay.Combat;
 using DarkTowerTron.Gameplay.Visuals;
 using DarkTowerTron.Systems.Visuals; // Access IPaletteService
 
@@ -29,7 +30,10 @@ namespace DarkTowerTron.Gameplay.Enemies
         private static readonly int EmissionColorID = Shader.PropertyToID("_EmissionColor");
 
         private PaletteReceiver _paletteReceiver;
+        private ICombatTarget _combatTarget;
         private bool _colorsInitialized = false;
+
+        private bool IsCurrentlyStaggered => _combatTarget != null && _combatTarget.IsStaggered;
 
         // State
         private Color[] _baseColors; // Snapshot of original colors per renderer
@@ -49,6 +53,7 @@ namespace DarkTowerTron.Gameplay.Enemies
             }
 
             _paletteReceiver = GetComponent<PaletteReceiver>();
+            _combatTarget = GetComponent<ICombatTarget>();
             _baseColors = new Color[_renderers.Length];
             _propBlock = new MaterialPropertyBlock();
         }
@@ -173,13 +178,18 @@ namespace DarkTowerTron.Gameplay.Enemies
 
             _colorsInitialized = true;
             ApplyBaseColors();
+
+            if (IsCurrentlyStaggered)
+            {
+                StartStaggerEffect();
+            }
         }
 
         // --- VISUAL FX METHODS ---
 
         public void PlayHitFlash()
         {
-            if (profile == null) return;
+            if (profile == null || IsCurrentlyStaggered) return;
             KillTween();
 
             // Flash all parts to pure White (or HitColor)
@@ -224,7 +234,13 @@ namespace DarkTowerTron.Gameplay.Enemies
                 });
         }
 
-        public void StopPrimingEffect() => ResetVisuals();
+        public void StopPrimingEffect()
+        {
+            if (IsCurrentlyStaggered)
+                StartStaggerEffect();
+            else
+                ResetVisuals();
+        }
 
         public void ResetVisuals()
         {
