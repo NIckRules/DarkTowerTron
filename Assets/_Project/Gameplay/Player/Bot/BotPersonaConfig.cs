@@ -76,7 +76,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             aimNoiseDegrees = 2.5f,
             preferredCombatRange = 6f,
             dodgeThreatRadius = 3.5f,
-            scanRadius = 24f,
+            scanRadius = 45f,
             engageRadius = 18f,
             waypointArrivalRadius = 1.8f,
             enableDash = true,

@@ -21,6 +21,7 @@ namespace DarkTowerTron.Systems.Telemetry
         [Header("Sampling Settings")]
         public float sampleIntervalSeconds = 0.2f;
         public bool writeToDisk = true;
+        public bool autoBindLoadedEventChannels = true;
 
         public bool IsRecording { get; private set; }
         public string LastOutputPath { get; private set; }
@@ -52,25 +53,82 @@ namespace DarkTowerTron.Systems.Telemetry
         private int _dashesUsed;
         private int _gloryKillsUsed;
         private int _watchdogViolations;
+        private bool _channelsSubscribed;
 
         private void OnEnable()
         {
-            if (_enemyKilledEvent != null) _enemyKilledEvent.OnEventRaised += OnEnemyKilledChannel;
-            if (_playerHitEvent != null) _playerHitEvent.OnEventRaised += RecordPlayerHit;
-            if (_playerDiedEvent != null) _playerDiedEvent.OnEventRaised += RecordPlayerDied;
+            SubscribeEventChannels();
         }
 
         private void OnDisable()
         {
-            if (_enemyKilledEvent != null) _enemyKilledEvent.OnEventRaised -= OnEnemyKilledChannel;
-            if (_playerHitEvent != null) _playerHitEvent.OnEventRaised -= RecordPlayerHit;
-            if (_playerDiedEvent != null) _playerDiedEvent.OnEventRaised -= RecordPlayerDied;
+            UnsubscribeEventChannels();
         }
 
         private void OnDestroy()
         {
+            UnsubscribeEventChannels();
             UnsubscribeInput();
             CloseWriter();
+        }
+
+        public void BindEventChannels(
+            EnemyKilledEventChannelSO enemyKilled,
+            VoidEventChannelSO playerHit,
+            VoidEventChannelSO playerDied)
+        {
+            UnsubscribeEventChannels();
+            _enemyKilledEvent = enemyKilled;
+            _playerHitEvent = playerHit;
+            _playerDiedEvent = playerDied;
+            SubscribeEventChannels();
+        }
+
+        private void EnsureEventChannelsBound()
+        {
+            UnsubscribeEventChannels();
+
+            if (autoBindLoadedEventChannels)
+            {
+                if (_enemyKilledEvent == null)
+                {
+                    var killChannels = Resources.FindObjectsOfTypeAll<EnemyKilledEventChannelSO>();
+                    if (killChannels != null && killChannels.Length > 0)
+                        _enemyKilledEvent = killChannels[0];
+                }
+
+                if (_playerHitEvent == null || _playerDiedEvent == null)
+                {
+                    var voidChannels = Resources.FindObjectsOfTypeAll<VoidEventChannelSO>();
+                    for (int i = 0; i < voidChannels.Length; i++)
+                    {
+                        var ch = voidChannels[i];
+                        if (ch == null) continue;
+                        if (_playerHitEvent == null && ch.name == "Event_PlayerHit") _playerHitEvent = ch;
+                        if (_playerDiedEvent == null && ch.name == "Event_Player_Died") _playerDiedEvent = ch;
+                    }
+                }
+            }
+
+            SubscribeEventChannels();
+        }
+
+        private void SubscribeEventChannels()
+        {
+            if (_channelsSubscribed) return;
+            if (_enemyKilledEvent != null) _enemyKilledEvent.OnEventRaised += OnEnemyKilledChannel;
+            if (_playerHitEvent != null) _playerHitEvent.OnEventRaised += RecordPlayerHit;
+            if (_playerDiedEvent != null) _playerDiedEvent.OnEventRaised += RecordPlayerDied;
+            _channelsSubscribed = true;
+        }
+
+        private void UnsubscribeEventChannels()
+        {
+            if (!_channelsSubscribed) return;
+            if (_enemyKilledEvent != null) _enemyKilledEvent.OnEventRaised -= OnEnemyKilledChannel;
+            if (_playerHitEvent != null) _playerHitEvent.OnEventRaised -= RecordPlayerHit;
+            if (_playerDiedEvent != null) _playerDiedEvent.OnEventRaised -= RecordPlayerDied;
+            _channelsSubscribed = false;
         }
 
         public void BeginRun(PlayerController player, string controllerIdOverride = null, int seed = 0, string customOutputPath = null)
@@ -106,6 +164,7 @@ namespace DarkTowerTron.Systems.Telemetry
             _watchdogViolations = 0;
             _lastPosition = player != null ? player.transform.position : Vector3.zero;
 
+            EnsureEventChannelsBound();
             SubscribeInput(player != null ? player.ActiveInput : null);
 
             if (writeToDisk)

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using DarkTowerTron.Core.Data;
+using DarkTowerTron.Core.Debugging;
 using DarkTowerTron.Core.Services;
 using DarkTowerTron.Core.Events; // Needed for UI Events
 using DarkTowerTron.Systems.Waves;
@@ -80,6 +81,12 @@ namespace DarkTowerTron.Gameplay.Environment
                 // Instead, we wait for a flag or signal. 
                 // A cleaner way for Coroutines is to wrap the Service call in a YieldInstruction 
                 // but since our Service uses a callback, let's adapt.
+
+                if (_waveService.IsWaveActive)
+                {
+                    GameLogger.LogWarning(LogChannel.System, $"[ArenaController] Previous wave still active when starting '{nextWave.waveName}' on '{name}'; cancelling previous wave.", gameObject);
+                    _waveService.CancelWave();
+                }
 
                 bool waveRunning = true;
                 bool success = _waveService.StartWave(nextWave, _spawnPoints, onComplete: () => { waveRunning = false; });

@@ -36,7 +36,7 @@ Single source of truth for active phases, deferred polish, and architectural deb
 - [x] Add event-triggered camera snapshot capture (`RenderTexture` → PNG, safely skipped under `-nographics`).
 - [x] Build initial bot personas (`BotInputSource` + `BotPersonaConfig`): Traversal (obstacle avoidance), Kiter, Stagger-Hunter, Chaos Fuzzer, and LevelRunner (hybrid traversal + combat + gap-dashing).
 - [x] Build live `0_Intro` stress harness (`LiveSceneStressTests` + `LevelRouteBuilder` + `-WithGraphics` PNG snapshots + `scripts/compare-telemetry.ps1`). Fixed `AudioDebugUI.Start()` NRE caught on first live run.
-- [ ] Add Architect boss pattern-probe bot (phase transitions, dodgeability verification).
+- [x] Add Architect boss pattern-probe bot (phase transitions, hand lifecycle, dodgeability probe).
 - [ ] Calibrate mid-skill bot reaction delay & aim noise against 3–5 human baseline runs.
 
 ---
@@ -50,6 +50,8 @@ Single source of truth for active phases, deferred polish, and architectural deb
 
 ## Polish & Audio Backlog
 - [ ] **Room 2 music transition delay/cut:** Switch music `.wav` stems to Vorbis + Streaming / Preload Audio Data, schedule stems together via `PlayScheduled(AudioSettings.dspTime + 0.05)`, and add A/B dual-deck 4-stem crossfade in `MusicManager`.
+- [ ] Verify exit gate wiring & close speed in `0_Intro.unity` (Arena 1 / Gap / Arena 2) so fast players cannot dash out of an uncleared room before gates lock.
+- [ ] Snap Cinemachine camera to player on `BeginGame()` in `0_Intro.unity` so frame 0 doesn't peek across the floor edge.
 - [ ] Wire `UIView` components explicitly on `GameOverPanel`, `VictoryPanel`, `PausePanel`, `TutorialPanel`, and `HUD_Group` inside `UI_Overlay_HUD.prefab` / `[SYSTEM].prefab` (keeping `UIManager` runtime auto-resolution strictly as fallback).
 - [ ] Update stale `m_TargetAssemblyTypeName` strings in `UI_Overlay_HUD.prefab` (`DarkTowerTron.Managers.GameSession` → `DarkTowerTron.Systems.GameModes.GameSession`).
 - [ ] Prune legacy remote branches on GitHub (`origin/feature/modular-level-design`, `origin/origin/feature/service-locator`).

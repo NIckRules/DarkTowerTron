@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using DarkTowerTron.Core.Events;
 using DarkTowerTron.Core.Services;
 using DarkTowerTron.Gameplay.Enemies;
 using DarkTowerTron.Gameplay.Player;
@@ -21,10 +22,21 @@ namespace DarkTowerTron.Tests.PlayMode
         private RunTelemetryLogger _telemetry;
         private SimulationMonitor _monitor;
         private BotInputSource _bot;
+        private VoidEventChannelSO _victoryEvent;
+        private bool _victoryReached;
+
+        private void OnVictory() => _victoryReached = true;
 
         [TearDown]
         public void TearDown()
         {
+            if (_victoryEvent != null)
+            {
+                _victoryEvent.OnEventRaised -= OnVictory;
+                _victoryEvent = null;
+            }
+            _victoryReached = false;
+
             if (ServiceLocator.TryGet<ITimeService>(out var timeService))
                 timeService.SetTimeScale(1f);
             else
@@ -57,6 +69,8 @@ namespace DarkTowerTron.Tests.PlayMode
         [UnityTest]
         public IEnumerator IntroScene_LevelRunnerBot_StressRun_ProducesTelemetryAndZeroCriticalViolations()
         {
+            _victoryReached = false;
+
             var loadOp = SceneManager.LoadSceneAsync("0_Intro", LoadSceneMode.Single);
             Assert.IsNotNull(loadOp, "Failed to initiate LoadSceneAsync for '0_Intro'.");
             yield return loadOp;
@@ -64,6 +78,18 @@ namespace DarkTowerTron.Tests.PlayMode
             // Allow GameSession.Start(), Zone, and PlayerStart registration to finish
             yield return null;
             yield return null;
+
+            // Subscribe to Event_Game_Victory (avoids mistaking HitStop timeScale drops for Victory/GameOver)
+            var voidChannels = Resources.FindObjectsOfTypeAll<VoidEventChannelSO>();
+            for (int i = 0; i < voidChannels.Length; i++)
+            {
+                if (voidChannels[i] != null && voidChannels[i].name == "Event_Game_Victory")
+                {
+                    _victoryEvent = voidChannels[i];
+                    _victoryEvent.OnEventRaised += OnVictory;
+                    break;
+                }
+            }
 
             var session = Object.FindObjectOfType<GameSession>();
             Assert.IsNotNull(session, "GameSession not found in 0_Intro.");
@@ -87,9 +113,11 @@ namespace DarkTowerTron.Tests.PlayMode
             _telemetry = _rigGo.AddComponent<RunTelemetryLogger>();
             _telemetry.sampleIntervalSeconds = 0.2f;
             _telemetry.writeToDisk = true;
+            _telemetry.autoBindLoadedEventChannels = true;
 
             _monitor = _rigGo.AddComponent<SimulationMonitor>();
             _monitor.stuckTimeThreshold = 3.0f;
+            _monitor.minValidY = -30f; // Below Prop_Trigger_Void (~y=-20) so VoidKiller respawns aren't flagged as falling out of world
             _monitor.captureSnapshotsOnViolation = true;
             _monitor.failOnLogErrors = true;
 
@@ -106,20 +134,20 @@ namespace DarkTowerTron.Tests.PlayMode
             float simElapsed = 0f;
             bool tookMidSnap = false;
             string snapMid = null;
-            const float maxSimSeconds = 20f;
+            const float maxSimSeconds = 35f;
 
             while (simElapsed < maxSimSeconds)
             {
                 simElapsed += Time.deltaTime;
 
-                if (!tookMidSnap && simElapsed >= 6f)
+                if (!tookMidSnap && simElapsed >= 10f)
                 {
                     tookMidSnap = true;
                     snapMid = _monitor.CaptureSnapshot("0_Intro_mid");
                 }
 
                 if (playerHealth != null && playerHealth.IsDead) break;
-                if (Time.timeScale < 1f) break; // GameSession triggered victory or game over
+                if (_victoryReached) break;
                 if (_bot.HasCompletedWaypoints && Object.FindObjectsOfType<EnemyController>().Length == 0) break;
 
                 yield return null;
@@ -137,8 +165,9 @@ namespace DarkTowerTron.Tests.PlayMode
 
             TestContext.Out.WriteLine(
                 $"[LIVE STRESS] Scene=0_Intro | Controller={summary.controllerId} | Survived={summary.survived} | " +
-                $"SimTime={summary.durationSeconds:F2}s | Dist={summary.distanceTraveled:F1}m | " +
-                $"Waypoints={_bot.CurrentWaypointIndex}/{route.Count} | Kills={summary.totalKills} | " +
+                $"Victory={_victoryReached} | SimTime={summary.durationSeconds:F2}s | Dist={summary.distanceTraveled:F1}m | " +
+                $"Waypoints={_bot.CurrentWaypointIndex}/{route.Count} | Kills={summary.totalKills} (Stagger={summary.staggeredKills}) | " +
+                $"Dashes={summary.dashesUsed} | GloryKills={summary.gloryKillsUsed} | HitsTaken={summary.hitsTaken} | " +
                 $"AvgFocus={summary.avgFocus:F1} | Stuck={summary.stuckSeconds:F2}s | " +
                 $"Violations={summary.watchdogViolations} ({violationDetail}) | Errors={_monitor.ErrorLogCount}");
             TestContext.Out.WriteLine($"[LIVE STRESS] Telemetry={_telemetry.LastOutputPath}");
@@ -152,7 +181,9 @@ namespace DarkTowerTron.Tests.PlayMode
                 Assert.AreNotEqual("VoidFall", v.category, $"VoidFall detected in 0_Intro: {v.message}");
             }
 
-            Assert.Greater(summary.distanceTraveled, 5f, "LevelRunner bot failed to move meaningfully inside 0_Intro.");
+            Assert.Greater(summary.distanceTraveled, 25f, "LevelRunner bot failed to progress across 0_Intro.");
+            Assert.GreaterOrEqual(summary.totalKills, 1, "Bot should score at least 1 enemy kill in 0_Intro.");
+            Assert.GreaterOrEqual(summary.dashesUsed + summary.gloryKillsUsed, 1, "Bot should use at least one Dash or Glory Kill.");
             Assert.IsTrue(File.Exists(_telemetry.LastOutputPath), "Telemetry JSONL file was not written.");
         }
     }

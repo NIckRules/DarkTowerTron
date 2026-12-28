@@ -117,8 +117,7 @@ namespace DarkTowerTron.Gameplay.Enemies
             if (_isDead || !projectilePrefab) return;
 
             // Service Access
-            var pool = ServiceLocator.Get<IPoolService>();
-            if (pool == null) return;
+            if (!ServiceLocator.TryGet<IPoolService>(out var pool)) return;
 
             Vector3 dir;
             if (useForward)
@@ -149,8 +148,7 @@ namespace DarkTowerTron.Gameplay.Enemies
             SetWall(false);
 
             // 1. VFX
-            var pool = ServiceLocator.Get<IPoolService>();
-            if (deathExplosionEffect && pool != null)
+            if (deathExplosionEffect && ServiceLocator.TryGet<IPoolService>(out var pool))
             {
                 pool.Spawn(deathExplosionEffect, transform.position, Quaternion.identity);
             }

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using DarkTowerTron.Core;
 using DarkTowerTron.Core.Input;
+using DarkTowerTron.Core.Services;
 using DarkTowerTron.Gameplay.Combat;
+using DarkTowerTron.Systems.Waves;
 
 namespace DarkTowerTron.Gameplay.Player.Bot
 {
@@ -232,6 +234,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
                 FirePrimary = false;
                 FireSecondary = false;
                 MoveInput = Vector2.zero;
+                TryDefensiveDash();
                 return;
             }
 
@@ -257,7 +260,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
                 desiredMove = strafe;
             }
 
-            Vector3 steered = ApplyObstacleAvoidance(desiredMove, 2.5f);
+            Vector3 steered = ApplyObstacleAvoidance(desiredMove, 2.5f, avoidVoidEdges: true);
             MoveInput = new Vector2(steered.x, steered.z);
 
             FireSecondary = true;
@@ -285,12 +288,14 @@ namespace DarkTowerTron.Gameplay.Player.Bot
 
             if (_cachedTarget.IsStaggered)
             {
+                // Aim cleanly at staggered targets so TargetScanner locks reliably
+                LookDirection = dir;
                 Vector3 steered = ApplyObstacleAvoidance(dir, 2.0f);
                 MoveInput = new Vector2(steered.x, steered.z);
                 FireSecondary = false;
-                FirePrimary = dist <= 3.5f;
+                FirePrimary = dist <= 6.5f;
 
-                if (dist <= 6f)
+                if (dist <= 12f)
                 {
                     OnGloryKill?.Invoke();
                 }
@@ -299,7 +304,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             {
                 Vector3 strafe = new Vector3(-dir.z, 0f, dir.x) * _strafeSign;
                 Vector3 desired = dist > config.preferredCombatRange ? (dir + strafe * 0.3f).normalized : (dir * 0.5f + strafe * 0.85f).normalized;
-                Vector3 steered = ApplyObstacleAvoidance(desired, 2.5f);
+                Vector3 steered = ApplyObstacleAvoidance(desired, 2.5f, avoidVoidEdges: true);
                 MoveInput = new Vector2(steered.x, steered.z);
                 FireSecondary = true;
                 FirePrimary = dist <= 3.0f;
@@ -335,8 +340,9 @@ namespace DarkTowerTron.Gameplay.Player.Bot
         {
             if (!IsTargetDead(_cachedTarget))
             {
+                bool waveActive = ServiceLocator.TryGet<IWaveService>(out var ws) && ws.IsWaveActive;
                 float distToTarget = Vector3.Distance(transform.position, _cachedTarget.transform.position);
-                if (distToTarget <= config.engageRadius)
+                if (waveActive || distToTarget <= config.engageRadius)
                 {
                     RunStaggerHunter();
                     return;
@@ -409,33 +415,51 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             return damageable != null && damageable.IsDead;
         }
 
-        private Vector3 ApplyObstacleAvoidance(Vector3 desiredDir, float probeDistance)
+        private bool IsDirectionSafe(Vector3 dir, float probeDistance, bool avoidVoidEdges)
         {
             Vector3 origin = transform.position + Vector3.up * 0.8f;
-            int wallMask = GameConstants.MASK_WALLS;
+            bool wallBlocked = UnityEngine.Physics.Raycast(origin, dir, probeDistance, GameConstants.MASK_WALLS, QueryTriggerInteraction.Ignore);
+            if (wallBlocked) return false;
 
-            bool centerBlocked = UnityEngine.Physics.Raycast(origin, desiredDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
-            if (!centerBlocked) return desiredDir;
+            if (avoidVoidEdges)
+            {
+                Vector3 groundProbeOrigin = transform.position + dir * 1.8f + Vector3.up * 1.0f;
+                bool hasGround = UnityEngine.Physics.Raycast(groundProbeOrigin, Vector3.down, 4.0f, GameConstants.MASK_GROUND_ONLY, QueryTriggerInteraction.Ignore);
+                if (!hasGround) return false;
+            }
 
-            Vector3 leftDir = Quaternion.Euler(0f, -45f, 0f) * desiredDir;
-            Vector3 rightDir = Quaternion.Euler(0f, 45f, 0f) * desiredDir;
-            Vector3 hardLeftDir = Quaternion.Euler(0f, -85f, 0f) * desiredDir;
-            Vector3 hardRightDir = Quaternion.Euler(0f, 85f, 0f) * desiredDir;
+            return true;
+        }
 
-            bool leftClear = !UnityEngine.Physics.Raycast(origin, leftDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
-            bool rightClear = !UnityEngine.Physics.Raycast(origin, rightDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
+        private Vector3 ApplyObstacleAvoidance(Vector3 desiredDir, float probeDistance, bool avoidVoidEdges = false)
+        {
+            if (IsDirectionSafe(desiredDir, probeDistance, avoidVoidEdges)) return desiredDir;
 
-            if (leftClear && !rightClear) return leftDir.normalized;
-            if (rightClear && !leftClear) return rightDir.normalized;
-            if (leftClear && rightClear) return (_strafeSign > 0f ? rightDir : leftDir).normalized;
+            Vector3 leftDir = (Quaternion.Euler(0f, -45f, 0f) * desiredDir).normalized;
+            Vector3 rightDir = (Quaternion.Euler(0f, 45f, 0f) * desiredDir).normalized;
+            Vector3 hardLeftDir = (Quaternion.Euler(0f, -85f, 0f) * desiredDir).normalized;
+            Vector3 hardRightDir = (Quaternion.Euler(0f, 85f, 0f) * desiredDir).normalized;
 
-            bool hardLeftClear = !UnityEngine.Physics.Raycast(origin, hardLeftDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
-            bool hardRightClear = !UnityEngine.Physics.Raycast(origin, hardRightDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
+            bool leftClear = IsDirectionSafe(leftDir, probeDistance, avoidVoidEdges);
+            bool rightClear = IsDirectionSafe(rightDir, probeDistance, avoidVoidEdges);
 
-            if (hardLeftClear && !hardRightClear) return hardLeftDir.normalized;
-            if (hardRightClear && !hardLeftClear) return hardRightDir.normalized;
+            if (leftClear && !rightClear) return leftDir;
+            if (rightClear && !leftClear) return rightDir;
+            if (leftClear && rightClear) return _strafeSign > 0f ? rightDir : leftDir;
 
-            return (_strafeSign > 0f ? hardRightDir : hardLeftDir).normalized;
+            bool hardLeftClear = IsDirectionSafe(hardLeftDir, probeDistance, avoidVoidEdges);
+            bool hardRightClear = IsDirectionSafe(hardRightDir, probeDistance, avoidVoidEdges);
+
+            if (hardLeftClear && !hardRightClear) return hardLeftDir;
+            if (hardRightClear && !hardLeftClear) return hardRightDir;
+
+            if (avoidVoidEdges)
+            {
+                Vector3 reverseDir = -desiredDir;
+                if (IsDirectionSafe(reverseDir, probeDistance, avoidVoidEdges: true)) return reverseDir;
+            }
+
+            return _strafeSign > 0f ? hardRightDir : hardLeftDir;
         }
     }
 }

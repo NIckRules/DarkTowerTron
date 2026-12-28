@@ -23,6 +23,13 @@ namespace DarkTowerTron.Gameplay.Enemies.Bosses
 
         private bool _isPhase2 = false;
 
+        public void ConfigureEvents(VoidEventChannelSO engaged, VoidEventChannelSO phaseChange, VoidEventChannelSO defeated)
+        {
+            _onBossEngaged = engaged;
+            _onPhaseChange = phaseChange;
+            _onBossDefeated = defeated;
+        }
+
         private void Awake()
         {
             if (_damageReceiver == null)
