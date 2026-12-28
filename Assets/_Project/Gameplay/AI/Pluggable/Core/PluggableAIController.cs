@@ -1,4 +1,5 @@
 using UnityEngine;
+using DarkTowerTron.Core.Patterns;
 using DarkTowerTron.Core.Physics;
 using DarkTowerTron.Gameplay.Combat;
 using DarkTowerTron.Gameplay.Enemies;
@@ -13,7 +14,7 @@ namespace DarkTowerTron.Gameplay.AI
     [RequireComponent(typeof(IMover))]
     [RequireComponent(typeof(ContextSolver))]
     [RequireComponent(typeof(EnemyController))]
-    public class PluggableAIController : MonoBehaviour
+    public class PluggableAIController : MonoBehaviour, IPoolable
     {
         [Header("Configuration")]
         public AIState currentState;
@@ -26,8 +27,12 @@ namespace DarkTowerTron.Gameplay.AI
         public bool aiActive = true;
         public AIBlackboard blackboard;
 
+        private AIState _initialState;
+        private bool _initializedOnSpawn = false;
+
         private void Awake()
         {
+            _initialState = currentState;
             blackboard ??= new AIBlackboard();
 
             var motor = GetComponent<EnemyMotor>();
@@ -62,6 +67,33 @@ namespace DarkTowerTron.Gameplay.AI
 
         private void Start()
         {
+            if (!_initializedOnSpawn) InitializeAIState();
+        }
+
+        public void OnSpawn()
+        {
+            _initializedOnSpawn = true;
+            InitializeAIState();
+        }
+
+        public void OnDespawn()
+        {
+            _initializedOnSpawn = false;
+            aiActive = false;
+            if (blackboard != null)
+            {
+                blackboard.StateTimeElapsed = 0f;
+                blackboard.MoveDirection = Vector3.zero;
+            }
+        }
+
+        private void InitializeAIState()
+        {
+            currentState = _initialState;
+            aiActive = true;
+            blackboard.StateTimeElapsed = 0f;
+            blackboard.MoveDirection = Vector3.zero;
+
             // FIX: Replaced GameServices.Player with PlayerController.Instance
             if (PlayerController.Instance != null)
                 blackboard.Target = PlayerController.Instance.transform;
@@ -74,7 +106,6 @@ namespace DarkTowerTron.Gameplay.AI
 
             if (currentState != null)
             {
-                blackboard.StateTimeElapsed = 0f;
                 currentState.EnterState(this);
             }
         }
@@ -97,14 +128,9 @@ namespace DarkTowerTron.Gameplay.AI
                 currentState = nextState;
                 blackboard.StateTimeElapsed = 0f;
 
-                if (currentState != null && currentState.onEnterActions != null)
+                if (currentState != null)
                 {
-                    for (int i = 0; i < currentState.onEnterActions.Count; i++)
-                    {
-                        var action = currentState.onEnterActions[i];
-                        if (action == null) continue;
-                        action.Act(this);
-                    }
+                    currentState.EnterState(this);
                 }
             }
         }

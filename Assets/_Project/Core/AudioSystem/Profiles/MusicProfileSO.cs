@@ -18,6 +18,14 @@ namespace DarkTowerTron.Core.AudioSystem
         /// </summary>
         public abstract float[] GetLayerVolumes(float intensity);
 
+        public virtual void FillLayerVolumes(float intensity, float[] buffer)
+        {
+            if (buffer == null) return;
+            float[] vols = GetLayerVolumes(intensity);
+            int len = Mathf.Min(buffer.Length, vols.Length);
+            for (int i = 0; i < len; i++) buffer[i] = vols[i];
+        }
+
         // Helper to get clip safely
         public AudioClip GetClip(int index) => (index < stems.Length) ? stems[index] : null;
     }

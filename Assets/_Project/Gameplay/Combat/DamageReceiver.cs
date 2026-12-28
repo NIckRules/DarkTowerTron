@@ -48,6 +48,7 @@ namespace DarkTowerTron.Gameplay.Combat
         protected VitalityModule _vitality;
         protected StaggerModule _stagger;
         protected EnemyStatsSO _stats;
+        private bool _deathDispatched = false;
 
         // --- PROPERTIES ---
         public float CurrentHealth => _vitality != null ? _vitality.CurrentHealth : 0f;
@@ -101,11 +102,13 @@ namespace DarkTowerTron.Gameplay.Combat
 
             _vitality?.Initialize(hp);
             _stagger?.Initialize(stg, decay);
+            _deathDispatched = false;
         }
 
         public void OnSpawn()
         {
             // Reset state for pooling
+            _deathDispatched = false;
             if (_stagger) _stagger.ResetStagger();
             if (_vitality) _vitality.Initialize(MaxHealth > 0 ? MaxHealth : 10);
         }
@@ -145,18 +148,27 @@ namespace DarkTowerTron.Gameplay.Combat
             OnTakeDamage?.Invoke(info);
         }
 
-        public void Kill(bool rewardPlayer)
+        private void CompleteDeath(bool rewardPlayer)
         {
-            if (IsDead) return;
+            if (_deathDispatched) return;
+            _deathDispatched = true;
 
             if (_deathFeedback != null)
                 _deathFeedback.Play(gameObject, transform.position);
 
             OnDeath?.Invoke();
             OnDeathProcessed?.Invoke(_stats, rewardPlayer);
+        }
+
+        public void Kill(bool rewardPlayer)
+        {
+            if (IsDead || _deathDispatched) return;
+
+            CompleteDeath(rewardPlayer);
 
             // Force Vitality death
-            _vitality.TakeDamage(99999f);
+            if (_vitality != null && !_vitality.IsDead)
+                _vitality.TakeDamage(99999f);
         }
 
         // Helper Overload for simple float calls
@@ -170,8 +182,7 @@ namespace DarkTowerTron.Gameplay.Combat
         private void HandleVitalityDeath()
         {
             // Triggered when HP hits 0 naturally
-            OnDeathProcessed?.Invoke(_stats, true);
-            OnDeath?.Invoke();
+            CompleteDeath(true);
         }
 
         // --- ICombatTarget Implementation ---

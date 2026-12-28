@@ -14,9 +14,7 @@ namespace DarkTowerTron.Core.Feedback
         public override void Execute(GameObject owner, Vector3 position)
         {
 
-            var audioService = ServiceLocator.Get<IAudioService>();
-
-            if (sound != null && audioService != null)
+            if (sound != null && ServiceLocator.TryGet<IAudioService>(out var audioService))
             {
                 // FIX: Pass the 'position' argument! 
                 // Previously it was: audioService.PlaySound(sound); which defaults to (0,0,0)

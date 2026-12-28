@@ -37,17 +37,16 @@ namespace DarkTowerTron.Systems.Visuals
 
         private void Awake()
         {
-            // Only register in Runtime
-            if (Application.isPlaying)
-            {
-                ServiceLocator.Register<IPaletteService>(this);
-            }
+            // Registration happens in OnEnable so disable/re-enable keeps service registered.
         }
 
         private void OnEnable()
         {
-            // Handle Editor Preview Instance
-            if (!Application.isPlaying)
+            if (Application.isPlaying)
+            {
+                ServiceLocator.Register<IPaletteService>(this);
+            }
+            else
             {
                 EditorInstance = this;
             }

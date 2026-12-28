@@ -1,4 +1,5 @@
 using UnityEngine;
+using DarkTowerTron.Systems.TimeManagement;
 
 namespace DarkTowerTron.Systems
 {
@@ -21,6 +22,11 @@ namespace DarkTowerTron.Systems
 
             _exists = true;
             DontDestroyOnLoad(gameObject);
+
+            if (GetComponentInChildren<TimeService>() == null)
+            {
+                gameObject.AddComponent<TimeService>();
+            }
 
             Debug.Log("<color=cyan>[Bootstrapper]</color> Global Systems Loaded.");
         }

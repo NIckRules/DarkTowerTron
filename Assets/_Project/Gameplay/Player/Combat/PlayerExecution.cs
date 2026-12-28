@@ -6,6 +6,7 @@ using DarkTowerTron.Gameplay.Combat; // For ICombatTarget
 using DarkTowerTron.Core.Feedback; // For CameraShaker
 using DarkTowerTron.Core.AudioSystem; // For IAudioService
 using DarkTowerTron.Systems.Score; // For IScoreService
+using DarkTowerTron.Systems.TimeManagement;
 
 namespace DarkTowerTron.Gameplay.Player
 {
@@ -35,6 +36,7 @@ namespace DarkTowerTron.Gameplay.Player
         // Services
         private IAudioService _audioService;
         private IScoreService _scoreService;
+        private ITimeService _timeService;
 
         private bool _isBusy;
 
@@ -50,8 +52,9 @@ namespace DarkTowerTron.Gameplay.Player
         private void Start()
         {
             // Locate Services
-            _audioService = ServiceLocator.Get<IAudioService>();
-            _scoreService = ServiceLocator.Get<IScoreService>();
+            ServiceLocator.TryGet(out _audioService);
+            ServiceLocator.TryGet(out _scoreService);
+            ServiceLocator.TryGet(out _timeService);
         }
 
         public void PerformGloryKill()
@@ -119,7 +122,10 @@ namespace DarkTowerTron.Gameplay.Player
                 _scoreService.AddScore(killScoreAmount, transform.position);
 
             // 6. Juice (Time Stop & Shake)
-            StartCoroutine(HitStopRoutine(0.1f));
+            if (_timeService != null)
+                _timeService.HitStop(0.1f);
+            else
+                StartCoroutine(HitStopRoutine(0.1f));
 
             if (CameraShaker.Instance)
                 CameraShaker.Instance.Shake(0.2f, 0.5f);

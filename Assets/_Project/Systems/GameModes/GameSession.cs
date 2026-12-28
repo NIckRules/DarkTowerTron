@@ -6,6 +6,7 @@ using DarkTowerTron.Core.Physics; // For UnityCharacterMover
 using DarkTowerTron.Gameplay.Environment; // For PlayerStart
 using DarkTowerTron.Gameplay.Player; // For PlayerController
 using DarkTowerTron.Systems.UI;
+using DarkTowerTron.Systems.TimeManagement;
 using DarkTowerTron.Core.Services;
 using DarkTowerTron.Core.AudioSystem;
 
@@ -55,6 +56,19 @@ namespace DarkTowerTron.Systems.GameModes
             _controls.Disable();
         }
 
+        private void OnDestroy()
+        {
+            _controls?.Dispose();
+        }
+
+        private void SetGameTimeScale(float scale)
+        {
+            if (ServiceLocator.TryGet<ITimeService>(out var timeService))
+                timeService.SetTimeScale(scale);
+            else
+                Time.timeScale = scale;
+        }
+
         private void Start()
         {
             // Instant access, O(1) performance
@@ -68,19 +82,12 @@ namespace DarkTowerTron.Systems.GameModes
                     Debug.LogWarning("[GameSession] PlayerController.Instance is null (player not yet initialized or missing in scene).");
             }
 
-            Time.timeScale = 0f;
+            SetGameTimeScale(0f);
 
             if (uiManager) uiManager.ShowStartMenu();
 
             MovePlayerToStart();
 
-            // --- AUDIO TRIGGER ---
-            var audio = ServiceLocator.Get<IAudioService>();
-            if (audio != null && _mainCombatTheme != null)
-            {
-                audio.PlayMusicProfile(_mainCombatTheme);
-            }
-            
             // Lock input until game begins
             if (_player) _player.ToggleInput(false);
         }
@@ -91,7 +98,7 @@ namespace DarkTowerTron.Systems.GameModes
         {
             _isGameRunning = true;
             _isPaused = false;
-            Time.timeScale = 1f;
+            SetGameTimeScale(1f);
 
             if (uiManager) uiManager.ShowHUD();
 
@@ -116,13 +123,13 @@ namespace DarkTowerTron.Systems.GameModes
 
             if (_isPaused)
             {
-                Time.timeScale = 0f;
+                SetGameTimeScale(0f);
                 if (uiManager) uiManager.ShowPause();
                 if (_player) _player.ToggleInput(false);
             }
             else
             {
-                Time.timeScale = 1f;
+                SetGameTimeScale(1f);
                 if (uiManager) uiManager.ShowHUD();
                 if (_player) _player.ToggleInput(true);
             }
@@ -140,7 +147,7 @@ namespace DarkTowerTron.Systems.GameModes
 
         public void RestartGame()
         {
-            Time.timeScale = 1f;
+            SetGameTimeScale(1f);
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
@@ -159,7 +166,7 @@ namespace DarkTowerTron.Systems.GameModes
         {
             if (!_isGameRunning) return;
             _isGameRunning = false;
-            Time.timeScale = 0.2f;
+            SetGameTimeScale(0.2f);
             if (uiManager) uiManager.ShowGameOver();
             if (_player) _player.ToggleInput(false);
         }
@@ -168,20 +175,37 @@ namespace DarkTowerTron.Systems.GameModes
         {
             if (!_isGameRunning) return;
             _isGameRunning = false;
-            Time.timeScale = 0.5f;
+            SetGameTimeScale(0.5f);
             if (uiManager) uiManager.ShowVictory();
             if (_player) _player.ToggleInput(false);
         }
 
+        private void ResolveInitialMusic(Zone parentZone)
+        {
+            MusicProfileSO targetProfile = (parentZone != null && parentZone.zoneMusicProfile != null)
+                ? parentZone.zoneMusicProfile
+                : (_defaultMusicTheme != null ? _defaultMusicTheme : _mainCombatTheme);
+
+            if (targetProfile != null && ServiceLocator.TryGet<IAudioService>(out var audio))
+            {
+                audio.PlayMusicProfile(targetProfile);
+            }
+        }
+
         private void MovePlayerToStart()
         {
-            if (_player == null) return;
+            if (_player == null)
+            {
+                ResolveInitialMusic(null);
+                return;
+            }
 
             // 1. Find Spawn Point
             Transform targetPoint = PlayerStart.GetSpawnPoint(activeSpawnID);
             if (targetPoint == null)
             {
                 Debug.LogWarning($"[GameSession] Spawn Point '{activeSpawnID}' not found!");
+                ResolveInitialMusic(null);
                 return;
             }
 
@@ -197,23 +221,10 @@ namespace DarkTowerTron.Systems.GameModes
             }
             _player.transform.rotation = targetPoint.rotation;
 
-            // --- 3. NEW: Resolve Music Context ---
+            // --- 3. Resolve Music Context ---
             // Check if this spawn point belongs to a specific Zone
             Zone parentZone = targetPoint.GetComponentInParent<Zone>();
-            var audio = ServiceLocator.Get<IAudioService>();
-            if (audio != null)
-            {
-                if (parentZone != null && parentZone.zoneMusicProfile != null)
-                {
-                    // Zone has specific profile? Play it.
-                    audio.PlayMusicProfile(parentZone.zoneMusicProfile);
-                }
-                else if (_defaultMusicTheme != null)
-                {
-                    // No Zone / No Profile? Play Default.
-                    audio.PlayMusicProfile(_defaultMusicTheme);
-                }
-            }
+            ResolveInitialMusic(parentZone);
         }
     }
 }

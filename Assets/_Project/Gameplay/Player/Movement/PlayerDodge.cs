@@ -41,6 +41,8 @@ namespace DarkTowerTron.Gameplay.Player
 
         // Service Dependencies
         private IAudioService _audioService;
+        private float _nextDashTime = 0f;
+        private readonly Collider[] _projectileOverlapBuffer = new Collider[16];
 
         private void Awake()
         {
@@ -54,7 +56,7 @@ namespace DarkTowerTron.Gameplay.Player
         private void Start()
         {
             // Resolve Services
-            _audioService = ServiceLocator.Get<IAudioService>();
+            ServiceLocator.TryGet(out _audioService);
         }
 
         private void Update()
@@ -64,7 +66,7 @@ namespace DarkTowerTron.Gameplay.Player
 
         public void PerformDodge()
         {
-            if (IsDashing) return;
+            if (IsDashing || Time.time < _nextDashTime) return;
 
             if (_energy.SpendFocus(_stats.DashCost))
             {
@@ -116,6 +118,7 @@ namespace DarkTowerTron.Gameplay.Player
 
             IsInvulnerable = false;
             IsDashing = false;
+            _nextDashTime = Time.time + _stats.DashCooldown;
         }
 
         private void CatchProjectiles()
@@ -124,12 +127,13 @@ namespace DarkTowerTron.Gameplay.Player
             if (_stats == null || !_stats.HasAbility(AbilityType.Dodge_Reflect)) return;
 
             int layerMask = 1 << GameConstants.LAYER_PROJECTILE;
+            int hitCount = UnityEngine.Physics.OverlapSphereNonAlloc(transform.position, 2.5f, _projectileOverlapBuffer, layerMask);
 
-            // Optimization Note: Consider using Physics.OverlapSphereNonAlloc for zero garbage generation here
-            Collider[] hits = UnityEngine.Physics.OverlapSphere(transform.position, 2.5f, layerMask);
-
-            foreach (var hit in hits)
+            for (int i = 0; i < hitCount; i++)
             {
+                var hit = _projectileOverlapBuffer[i];
+                if (hit == null) continue;
+
                 var pScript = hit.GetComponent<Projectile>();
                 if (pScript != null && pScript.isHostile)
                 {

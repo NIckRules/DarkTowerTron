@@ -72,7 +72,7 @@ namespace DarkTowerTron.Gameplay.Player
         // Abilities
         public float DashCost => baseStats.dashCost;
         public float DashDistance => baseStats.dashDistance;
-        public float DashDuration => baseStats.dashCooldown; // Duration is base; cooldown mods affect frequency
+        public float DashDuration => baseStats.dashDuration;
         public float DashCooldown => GetValue(StatType.DashCooldown);
 
         // Combat

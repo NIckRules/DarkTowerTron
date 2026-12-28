@@ -72,14 +72,9 @@ namespace DarkTowerTron.Gameplay.Enemies
             PaletteDefinitionSO activePalette = paletteOverride;
             
             // Try to get Global Palette if override is missing
-            if (activePalette == null)
+            if (activePalette == null && ServiceLocator.TryGet<IPaletteService>(out var service) && service != null)
             {
-                try 
-                {
-                    var service = ServiceLocator.Get<IPaletteService>();
-                    if (service != null) activePalette = service.ActivePalette;
-                }
-                catch { /* Service might not exist in test scenes */ }
+                activePalette = service.ActivePalette;
             }
 
             if (activePalette != null)

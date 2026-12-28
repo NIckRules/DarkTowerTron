@@ -1,4 +1,5 @@
 using UnityEngine;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using DarkTowerTron.Core.Data;
@@ -6,6 +7,7 @@ using DarkTowerTron.Core.Events;
 using DarkTowerTron.Core.Services;
 using DarkTowerTron.Core.Debugging;
 using DarkTowerTron.Core.Patterns;
+using DarkTowerTron.Gameplay.Combat;
 
 namespace DarkTowerTron.Systems.Waves
 {
@@ -29,6 +31,11 @@ namespace DarkTowerTron.Systems.Waves
         private Coroutine _gruntRoutine;
         private IPoolService _pool;
 
+        // Per-instance tracking prevents mismatched stats.isEssential flags or external kills from deadlocking waves
+        private readonly HashSet<DamageReceiver> _trackedEssentials = new HashSet<DamageReceiver>();
+        private readonly HashSet<DamageReceiver> _trackedGrunts = new HashSet<DamageReceiver>();
+        private readonly Dictionary<DamageReceiver, Action<EnemyStatsSO, bool>> _deathHandlers = new Dictionary<DamageReceiver, Action<EnemyStatsSO, bool>>();
+
         private void Awake()
         {
             ServiceLocator.Register<IWaveService>(this);
@@ -36,22 +43,28 @@ namespace DarkTowerTron.Systems.Waves
 
         private void Start()
         {
-            _pool = ServiceLocator.Get<IPoolService>();
-        }
-
-        private void OnEnable()
-        {
-            if (_enemyKilledEvent != null) _enemyKilledEvent.OnEventRaised += OnEnemyKilled;
-        }
-
-        private void OnDisable()
-        {
-            if (_enemyKilledEvent != null) _enemyKilledEvent.OnEventRaised -= OnEnemyKilled;
+            ServiceLocator.TryGet(out _pool);
         }
 
         private void OnDestroy()
         {
+            ClearTrackedEnemies();
             ServiceLocator.Unregister<IWaveService>(this);
+        }
+
+        private void ClearTrackedEnemies()
+        {
+            foreach (var kvp in _deathHandlers)
+            {
+                if (kvp.Key != null)
+                    kvp.Key.OnDeathProcessed -= kvp.Value;
+            }
+            _deathHandlers.Clear();
+            _trackedEssentials.Clear();
+            _trackedGrunts.Clear();
+            _enemiesRemaining = 0;
+            _essentialEnemiesAlive = 0;
+            _gruntsAlive = 0;
         }
 
         // --- Implementation ---
@@ -74,6 +87,7 @@ namespace DarkTowerTron.Systems.Waves
         {
             IsWaveActive = false;
             StopAllCoroutines();
+            ClearTrackedEnemies();
         }
 
         // --- Logic ---
@@ -81,9 +95,7 @@ namespace DarkTowerTron.Systems.Waves
         private IEnumerator ProcessWaveRoutine(WaveDefinitionSO wave, List<Transform> points, System.Action onComplete)
         {
             IsWaveActive = true;
-            _enemiesRemaining = 0; // Reset
-            _essentialEnemiesAlive = 0;
-            _gruntsAlive = 0;
+            ClearTrackedEnemies();
 
             // 1. Announce Logic (Handled by ArenaController mostly, but if Service does it:)
             // _announcementEvent?.RaiseEvent(wave.waveName);
@@ -129,8 +141,8 @@ namespace DarkTowerTron.Systems.Waves
         // --- STRATEGY 2: REINFORCEMENT (Infinite Grunts) ---
         private IEnumerator RunReinforcementWave(WaveDefinitionSO wave, List<Transform> points)
         {
-            // Track VIPs explicitly
-            _essentialEnemiesAlive = wave.TotalMainEnemyCount;
+            // SpawnEnemy increments these once per actually spawned instance
+            _essentialEnemiesAlive = 0;
             _gruntsAlive = 0;
 
             // Flag to prevent grunts stopping if VIP spawning is slow
@@ -189,7 +201,7 @@ namespace DarkTowerTron.Systems.Waves
 
         private void SpawnRandomGrunt(WaveDefinitionSO wave, List<Transform> points, bool isEssential)
         {
-            var prefab = wave.gruntPrefabs[Random.Range(0, wave.gruntPrefabs.Length)];
+            var prefab = wave.gruntPrefabs[UnityEngine.Random.Range(0, wave.gruntPrefabs.Length)];
             SpawnEnemy(prefab, points, -1, isEssential);
         }
 
@@ -209,7 +221,7 @@ namespace DarkTowerTron.Systems.Waves
                 }
                 else
                 {
-                    var t = points[Random.Range(0, points.Count)];
+                    var t = points[UnityEngine.Random.Range(0, points.Count)];
                     pos = t.position;
                     rot = t.rotation;
                 }
@@ -219,38 +231,65 @@ namespace DarkTowerTron.Systems.Waves
             if (_pool != null) instance = _pool.Spawn(prefab, pos, rot);
             else instance = Instantiate(prefab, pos, rot);
 
+            var receiver = instance.GetComponent<DamageReceiver>();
+            if (receiver == null)
+            {
+                GameLogger.LogError(LogChannel.System, $"[WaveService] Spawned enemy '{prefab.name}' has no DamageReceiver; not tracking in wave.", instance);
+                return;
+            }
+
+            if (_deathHandlers.TryGetValue(receiver, out var existingHandler))
+            {
+                receiver.OnDeathProcessed -= existingHandler;
+                _deathHandlers.Remove(receiver);
+                _trackedEssentials.Remove(receiver);
+                _trackedGrunts.Remove(receiver);
+            }
+
+            bool trackedAsEssential = isEssential;
+            Action<EnemyStatsSO, bool> handler = (_, __) => HandleTrackedEnemyDeath(receiver, trackedAsEssential);
+            _deathHandlers[receiver] = handler;
+            receiver.OnDeathProcessed += handler;
+
             // Optional: Mark them visually as VIPs?
             // if (isEssential) ... add crown icon ...
 
             // Track
-            if (isEssential) _essentialEnemiesAlive++;
-            else _gruntsAlive++;
+            if (trackedAsEssential)
+            {
+                _trackedEssentials.Add(receiver);
+                _essentialEnemiesAlive++;
+            }
+            else
+            {
+                _trackedGrunts.Add(receiver);
+                _gruntsAlive++;
+            }
 
             // Legacy Tracker
             _enemiesRemaining++;
         }
 
-        private void OnEnemyKilled(Vector3 pos, EnemyStatsSO stats, bool reward)
+        private void HandleTrackedEnemyDeath(DamageReceiver receiver, bool wasEssential)
         {
+            if (receiver != null && _deathHandlers.TryGetValue(receiver, out var handler))
+            {
+                receiver.OnDeathProcessed -= handler;
+                _deathHandlers.Remove(receiver);
+            }
+
             if (!IsWaveActive) return;
 
-            // Determine Type
-            // Note: In "Reinforcement" mode, we passed isEssential=true to the spawner,
-            // but here we are checking the ScriptableObject stats.
-            // Ideally, the Enemy instance knows if it's essential or not.
-            // For now, we assume if stats.isEssential is true, it counts.
+            bool removed = wasEssential
+                ? _trackedEssentials.Remove(receiver)
+                : _trackedGrunts.Remove(receiver);
 
-            bool isEssential = (stats != null && stats.isEssential);
+            if (!removed) return;
 
-            if (isEssential) _essentialEnemiesAlive--;
-            else _gruntsAlive--;
+            if (wasEssential) _essentialEnemiesAlive = Mathf.Max(0, _essentialEnemiesAlive - 1);
+            else _gruntsAlive = Mathf.Max(0, _gruntsAlive - 1);
 
-            _enemiesRemaining--;
-
-            // Clamps
-            if (_essentialEnemiesAlive < 0) _essentialEnemiesAlive = 0;
-            if (_gruntsAlive < 0) _gruntsAlive = 0;
-            if (_enemiesRemaining < 0) _enemiesRemaining = 0;
+            _enemiesRemaining = Mathf.Max(0, _enemiesRemaining - 1);
         }
     }
 }

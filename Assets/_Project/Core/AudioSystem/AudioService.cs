@@ -30,6 +30,7 @@ namespace DarkTowerTron.Core.AudioSystem
 
         // Default to 1.0 (Full Volume) for all 4 stems
         private float[] _debugStemOverrides = new float[] { 1f, 1f, 1f, 1f };
+        private readonly float[] _layerVolumeBuffer = new float[4];
 
         private void Awake()
         {
@@ -49,17 +50,17 @@ namespace DarkTowerTron.Core.AudioSystem
                 if (!_debugOverride)
                     combatIntensity = Mathf.MoveTowards(combatIntensity, 0f, _intensityDecaySpeed * Time.deltaTime);
 
-                // 2. Get Base Volumes from Profile
-                float[] vols = _activeProfile.GetLayerVolumes(targetIntensity);
+                // 2. Get Base Volumes from Profile (non-allocating)
+                _activeProfile.FillLayerVolumes(targetIntensity, _layerVolumeBuffer);
 
                 // 3. Apply Overrides (The Mixing Desk Logic)
                 for (int i = 0; i < 4; i++)
                 {
-                    vols[i] *= _debugStemOverrides[i];
+                    _layerVolumeBuffer[i] *= _debugStemOverrides[i];
                 }
 
                 // 4. Send to Manager
-                _musicManager.SyncVolumes(vols);
+                _musicManager.SyncVolumes(_layerVolumeBuffer);
             }
         }
 
@@ -118,19 +119,29 @@ namespace DarkTowerTron.Core.AudioSystem
 
         private AudioSource CreateNewSource()
         {
-            GameObject obj = new GameObject("SFX_Source");
-            obj.transform.SetParent(transform);
-            var source = obj.AddComponent<AudioSource>();
+            AudioSource source;
+            if (_sfxSourcePrefab != null)
+            {
+                source = Instantiate(_sfxSourcePrefab, transform);
+                if (source.outputAudioMixerGroup == null)
+                    source.outputAudioMixerGroup = _sfxMixerGroup;
+            }
+            else
+            {
+                GameObject obj = new GameObject("SFX_Source");
+                obj.transform.SetParent(transform);
+                source = obj.AddComponent<AudioSource>();
 
-            // Route to Mixer
-            source.outputAudioMixerGroup = _sfxMixerGroup;
+                // Route to Mixer
+                source.outputAudioMixerGroup = _sfxMixerGroup;
 
-            // Isometric settings
-            source.minDistance = 20f;
-            source.maxDistance = 500f;
-            source.rolloffMode = AudioRolloffMode.Linear;
+                // Isometric settings
+                source.minDistance = 20f;
+                source.maxDistance = 500f;
+                source.rolloffMode = AudioRolloffMode.Linear;
+            }
 
-            obj.SetActive(false);
+            source.gameObject.SetActive(false);
             _sfxPool.Add(source);
             return source;
         }
@@ -161,12 +172,15 @@ namespace DarkTowerTron.Core.AudioSystem
             source.pitch = sound.GetPitch();
 
             // Smart 2D/3D Blend
-            float dist = Vector3.Distance(position, Camera.main.transform.position);
-            source.spatialBlend = (dist < 5f) ? 0f : 1f;
+            Camera mainCam = Camera.main;
+            float dist = mainCam != null ? Vector3.Distance(position, mainCam.transform.position) : 0f;
+            source.spatialBlend = (mainCam == null || dist < 5f) ? 0f : 1f;
+
+            float safePitch = Mathf.Max(0.01f, Mathf.Abs(source.pitch));
 
             source.gameObject.SetActive(true);
             source.Play();
-            StartCoroutine(DisableSourceDelayed(source, clip.length / source.pitch));
+            StartCoroutine(DisableSourceDelayed(source, clip.length / safePitch));
         }
 
         public void PlaySFX(AudioClip clip, Vector3 position, float volume = 1f)
@@ -185,8 +199,8 @@ namespace DarkTowerTron.Core.AudioSystem
 
         private System.Collections.IEnumerator DisableSourceDelayed(AudioSource source, float delay)
         {
-            yield return new WaitForSeconds(delay + 0.1f);
-            source.gameObject.SetActive(false);
+            yield return new WaitForSecondsRealtime(delay + 0.1f);
+            if (source != null) source.gameObject.SetActive(false);
         }
     }
 }

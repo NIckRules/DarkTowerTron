@@ -16,9 +16,7 @@ namespace DarkTowerTron.Core.Feedback
         public override void Execute(GameObject owner, Vector3 position)
         {
             // 1. Get Service
-            var pool = ServiceLocator.Get<IPoolService>();
-
-            if (prefab == null || pool == null) return;
+            if (prefab == null || !ServiceLocator.TryGet<IPoolService>(out var pool)) return;
 
             // 2. Calculate rotation
             Quaternion rot = Quaternion.identity;

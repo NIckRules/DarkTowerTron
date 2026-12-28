@@ -12,9 +12,7 @@ namespace DarkTowerTron.Core.Feedback
         public override void Execute(GameObject owner, Vector3 position)
         {
             // Look up the service safely
-            var timeService = ServiceLocator.Get<ITimeService>();
-            
-            if (timeService != null)
+            if (ServiceLocator.TryGet<ITimeService>(out var timeService))
             {
                 timeService.HitStop(duration);
             }

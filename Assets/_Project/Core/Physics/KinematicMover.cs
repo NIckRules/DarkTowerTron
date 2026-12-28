@@ -35,6 +35,7 @@ namespace DarkTowerTron.Core.Physics
 
         // Cache
         private RaycastHit[] _hitBuffer = new RaycastHit[8];
+        private readonly Collider[] _depenetrationBuffer = new Collider[5];
         // OPTIMIZATION: HashSet lookup is O(1) - incredibly fast
         private readonly HashSet<Collider> _myColliders = new HashSet<Collider>();
         private readonly HashSet<Collider> _ignoredExternalColliders = new HashSet<Collider>();
@@ -289,11 +290,10 @@ namespace DarkTowerTron.Core.Physics
         private void Depenetrate()
         {
             GetCapsulePoints(transform.position, out Vector3 p1, out Vector3 p2, out float r);
-            Collider[] buffer = new Collider[5];
-            int c = UnityEngine.Physics.OverlapCapsuleNonAlloc(p1, p2, r, buffer, _obstacleMask);
+            int c = UnityEngine.Physics.OverlapCapsuleNonAlloc(p1, p2, r, _depenetrationBuffer, _obstacleMask);
             for (int i = 0; i < c; i++)
             {
-                var col = buffer[i];
+                var col = _depenetrationBuffer[i];
                 // Ignore self AND ignored colliders
                 if (_myColliders.Contains(col) || _ignoredExternalColliders.Contains(col)) continue;
                 

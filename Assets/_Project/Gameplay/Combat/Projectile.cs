@@ -312,9 +312,7 @@ namespace DarkTowerTron.Gameplay.Combat
             GameLogger.Log(LogChannel.Combat, $"[PROJ] Despawn at {transform.position}", gameObject);
 
             // Attempt to get the PoolService
-            var pool = ServiceLocator.Get<IPoolService>();
-
-            if (pool != null)
+            if (ServiceLocator.TryGet<IPoolService>(out var pool))
             {
                 pool.Despawn(gameObject);
             }

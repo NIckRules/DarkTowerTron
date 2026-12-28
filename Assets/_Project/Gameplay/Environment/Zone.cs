@@ -52,8 +52,7 @@ namespace DarkTowerTron.Gameplay.Environment
         {
             if (other.CompareTag(GameConstants.TAG_PLAYER) && zoneMusicProfile != null)
             {
-                var audio = ServiceLocator.Get<IAudioService>();
-                if (audio != null)
+                if (ServiceLocator.TryGet<IAudioService>(out var audio))
                 {
                     audio.PlayMusicProfile(zoneMusicProfile);
                 }

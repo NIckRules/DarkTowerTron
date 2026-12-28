@@ -128,8 +128,7 @@ namespace DarkTowerTron.Gameplay.Enemies
             _popupEvent?.RaiseEvent(transform.position, "STAGGER");
 
             // Audio via Service Locator
-            var audio = ServiceLocator.Get<IAudioService>();
-            if (audio != null && staggerClip)
+            if (staggerClip && ServiceLocator.TryGet<IAudioService>(out var audio))
                 audio.PlaySound(staggerClip, transform.position, 1f);
 
             _visuals.StartStaggerEffect();
@@ -146,10 +145,9 @@ namespace DarkTowerTron.Gameplay.Enemies
             _enemyKilledEvent?.RaiseEvent(transform.position, stats, reward);
 
             // Despawn
-            var pool = ServiceLocator.Get<IPoolService>();
-            if (pool != null) 
+            if (ServiceLocator.TryGet<IPoolService>(out var pool))
                 pool.Despawn(gameObject);
-            else 
+            else
                 Destroy(gameObject);
         }
 

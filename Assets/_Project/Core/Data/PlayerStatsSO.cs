@@ -32,6 +32,7 @@ namespace DarkTowerTron.Core.Data
         [Header("Dash / Dodge")]
         public float dashCost = 25f;
         public float dashDistance = 8f;
+        public float dashDuration = 0.15f;
         public float dashCooldown = 0.15f;
 
         [Header("Weapon: Gun (Ranged)")]
@@ -66,6 +67,7 @@ namespace DarkTowerTron.Core.Data
 
             dashCost = Mathf.Max(0f, dashCost);
             dashDistance = Mathf.Max(0f, dashDistance);
+            dashDuration = Mathf.Max(0.01f, dashDuration);
             dashCooldown = Mathf.Max(0.001f, dashCooldown);
 
             gunFireRate = Mathf.Max(0.001f, gunFireRate);

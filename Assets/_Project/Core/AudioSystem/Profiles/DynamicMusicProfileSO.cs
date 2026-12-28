@@ -22,5 +22,14 @@ namespace DarkTowerTron.Core.AudioSystem
                 glitchCurve.Evaluate(intensity)
             };
         }
+
+        public override void FillLayerVolumes(float intensity, float[] buffer)
+        {
+            if (buffer == null || buffer.Length < 4) return;
+            buffer[0] = bassCurve.Evaluate(intensity);
+            buffer[1] = percussionCurve.Evaluate(intensity);
+            buffer[2] = melodyCurve.Evaluate(intensity);
+            buffer[3] = glitchCurve.Evaluate(intensity);
+        }
     }
 }

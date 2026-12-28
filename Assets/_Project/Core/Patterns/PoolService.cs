@@ -16,6 +16,9 @@ namespace DarkTowerTron.Core.Patterns
         // Dictionary mapping Spawned Object InstanceID -> Prefab InstanceID (to know where to return it)
         private Dictionary<int, int> _spawnedObjectsParentId = new Dictionary<int, int>();
 
+        // Tracks currently pooled (inactive) instance IDs to guard against duplicate despawns
+        private readonly HashSet<int> _inPoolIds = new HashSet<int>();
+
         private Transform _poolRoot;
 
         private void Awake()
@@ -45,13 +48,18 @@ namespace DarkTowerTron.Core.Patterns
 
         public void ClearPools()
         {
+            StopAllCoroutines();
+            _inPoolIds.Clear();
             _poolDictionary.Clear();
             _spawnedObjectsParentId.Clear();
 
             // Nuke the physical objects
-            foreach (Transform child in _poolRoot)
+            if (_poolRoot != null)
             {
-                Destroy(child.gameObject);
+                foreach (Transform child in _poolRoot)
+                {
+                    Destroy(child.gameObject);
+                }
             }
 
             GameLogger.Log(LogChannel.System, "Pool memory flushed.", gameObject);
@@ -78,6 +86,7 @@ namespace DarkTowerTron.Core.Patterns
                 // Immediately disable and enqueue
                 obj.SetActive(false);
                 obj.transform.SetParent(_poolRoot);
+                _inPoolIds.Add(obj.GetInstanceID());
                 _poolDictionary[poolKey].Enqueue(obj);
             }
         }
@@ -105,6 +114,11 @@ namespace DarkTowerTron.Core.Patterns
                 while (objToSpawn == null && _poolDictionary[poolKey].Count > 0)
                 {
                     objToSpawn = _poolDictionary[poolKey].Dequeue();
+                }
+
+                if (objToSpawn != null)
+                {
+                    _inPoolIds.Remove(objToSpawn.GetInstanceID());
                 }
             }
 
@@ -163,6 +177,12 @@ namespace DarkTowerTron.Core.Patterns
 
             int instanceKey = obj.GetInstanceID();
 
+            if (_inPoolIds.Contains(instanceKey))
+            {
+                GameLogger.LogWarning(LogChannel.System, $"[PoolService] Duplicate Despawn ignored for {obj.name}", obj);
+                return;
+            }
+
             if (_spawnedObjectsParentId.TryGetValue(instanceKey, out int poolKey))
             {
                 // Interface Call
@@ -179,6 +199,7 @@ namespace DarkTowerTron.Core.Patterns
                 if (!_poolDictionary.ContainsKey(poolKey))
                     _poolDictionary[poolKey] = new Queue<GameObject>();
 
+                _inPoolIds.Add(instanceKey);
                 _poolDictionary[poolKey].Enqueue(obj);
             }
             else
