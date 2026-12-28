@@ -122,6 +122,9 @@ namespace DarkTowerTron.Gameplay.Player.Bot
                 case BotPersona.ChaosFuzzer:
                     RunChaosFuzzer(dt);
                     break;
+                case BotPersona.LevelRunner:
+                    RunLevelRunner();
+                    break;
             }
         }
 
@@ -326,6 +329,58 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             LookDirection = ApplyAimNoise(steered);
             FireSecondary = (_rng.NextDouble() < 0.7);
             FirePrimary = (_rng.NextDouble() < 0.4);
+        }
+
+        private void RunLevelRunner()
+        {
+            if (!IsTargetDead(_cachedTarget))
+            {
+                float distToTarget = Vector3.Distance(transform.position, _cachedTarget.transform.position);
+                if (distToTarget <= config.engageRadius)
+                {
+                    RunStaggerHunter();
+                    return;
+                }
+            }
+
+            RunTraversal();
+
+            if (!HasCompletedWaypoints && config.enableDash && config.autoDashAcrossGaps && _dashCooldownTimer <= 0f)
+            {
+                TryGapDash();
+            }
+        }
+
+        private void TryGapDash()
+        {
+            Vector3 forward = LookDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) return;
+            forward.Normalize();
+
+            int groundMask = GameConstants.MASK_GROUND_ONLY;
+            Vector3 edgeOrigin = transform.position + forward * 1.6f + Vector3.up * 1.0f;
+            bool groundAhead = UnityEngine.Physics.Raycast(edgeOrigin, Vector3.down, 3.5f, groundMask, QueryTriggerInteraction.Ignore);
+            if (groundAhead) return;
+
+            Vector3 landOriginMid = transform.position + forward * 5.5f + Vector3.up * 1.5f;
+            Vector3 landOriginFar = transform.position + forward * 7.0f + Vector3.up * 1.5f;
+            bool hasLanding = UnityEngine.Physics.Raycast(landOriginMid, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore)
+                           || UnityEngine.Physics.Raycast(landOriginFar, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore);
+
+            bool waypointAcrossGap = false;
+            if (waypoints != null && CurrentWaypointIndex < waypoints.Count)
+            {
+                Vector3 toWp = waypoints[CurrentWaypointIndex] - transform.position;
+                toWp.y = 0f;
+                waypointAcrossGap = toWp.magnitude > 2.5f && Vector3.Dot(toWp.normalized, forward) > 0.5f;
+            }
+
+            if (hasLanding || waypointAcrossGap)
+            {
+                _dashCooldownTimer = 0.8f;
+                OnDash?.Invoke();
+            }
         }
 
         private void TryDefensiveDash()

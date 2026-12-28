@@ -3,7 +3,8 @@ param(
     [string]$Platform = 'All',
     [string]$UnityPath = '',
     [string]$TestFilter = '',
-    [string]$ResultsDir = 'Logs/TestResults'
+    [string]$ResultsDir = 'Logs/TestResults',
+    [switch]$WithGraphics
 )
 
 $ErrorActionPreference = 'Stop'
@@ -52,7 +53,8 @@ function Invoke-UnityTestSuite {
     if (Test-Path $xmlPath) { Remove-Item $xmlPath -Force }
     if (Test-Path $logPath) { Remove-Item $logPath -Force }
 
-    $argString = "-batchmode -nographics -runTests -testPlatform $Mode -projectPath `"$repoRoot`" -testResults `"$xmlPath`" -logFile `"$logPath`""
+    $gfxArg = if ($WithGraphics) { '' } else { '-nographics ' }
+    $argString = "-batchmode ${gfxArg}-runTests -testPlatform $Mode -projectPath `"$repoRoot`" -testResults `"$xmlPath`" -logFile `"$logPath`""
     if (-not [string]::IsNullOrWhiteSpace($TestFilter)) {
         $argString += " -testFilter `"$TestFilter`""
     }
@@ -87,6 +89,18 @@ function Invoke-UnityTestSuite {
 
     $color = if ($failed -eq 0 -and $total -gt 0 -and $exitCode -eq 0) { 'Green' } else { 'Red' }
     Write-Host "[$Mode] Total: $total | Passed: $passed | Failed: $failed | Skipped: $skipped | Duration: ${duration}s | ExitCode: $exitCode" -ForegroundColor $color
+
+    # Surface any [LIVE STRESS] telemetry lines emitted by tests
+    $outputNodes = $xml.SelectNodes('//test-case/output')
+    foreach ($outNode in $outputNodes) {
+        if (-not $outNode -or [string]::IsNullOrWhiteSpace($outNode.InnerText)) { continue }
+        $lines = $outNode.InnerText -split "`r?`n"
+        foreach ($line in $lines) {
+            if ($line -match '\[LIVE STRESS\]') {
+                Write-Host "  $line" -ForegroundColor Yellow
+            }
+        }
+    }
 
     if ($failed -gt 0) {
         $failedNodes = $xml.SelectNodes('//test-case[@result="Failed"]')

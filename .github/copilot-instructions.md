@@ -106,6 +106,10 @@ Assets/
   # Or target a single suite / filter:
   powershell -ExecutionPolicy Bypass -File .\scripts\run-unity-tests.ps1 -Platform EditMode
   powershell -ExecutionPolicy Bypass -File .\scripts\run-unity-tests.ps1 -Platform PlayMode -TestFilter "WaveServiceTests"
+  # Enable rendering to capture PNG snapshots under Logs/Telemetry/Snapshots/:
+  powershell -ExecutionPolicy Bypass -File .\scripts\run-unity-tests.ps1 -Platform PlayMode -TestFilter "LiveSceneStressTests" -WithGraphics
+  # Compare Human vs Bot JSONL telemetry runs:
+  powershell -ExecutionPolicy Bypass -File .\scripts\compare-telemetry.ps1
   ```
 * Headless compile check (use `[System.Diagnostics.Process]::Start` so PowerShell waits reliably on `Unity.exe` and captures its exit code):
   ```powershell

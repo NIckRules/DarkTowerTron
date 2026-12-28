@@ -25,33 +25,50 @@ namespace DarkTowerTron.Core.AudioSystem
 
         private void Start()
         {
-            _audioService = ServiceLocator.Get<IAudioService>() as AudioService;
+            if (ServiceLocator.TryGet<IAudioService>(out var svc))
+                _audioService = svc as AudioService;
 
             // 1. Setup Mode Dropdown (Gameplay vs Debug)
-            _modeDropdown.ClearOptions();
-            _modeDropdown.AddOptions(new List<string> { "GAMEPLAY (Logic)", "DEBUG (Manual)" });
-            _modeDropdown.onValueChanged.AddListener(OnModeChanged);
+            if (_modeDropdown != null)
+            {
+                _modeDropdown.ClearOptions();
+                _modeDropdown.AddOptions(new List<string> { "GAMEPLAY (Logic)", "DEBUG (Manual)" });
+                _modeDropdown.onValueChanged.AddListener(OnModeChanged);
+            }
 
             // 2. Setup Profile Dropdown
-            _profileDropdown.ClearOptions();
-            List<string> names = new List<string>();
-            foreach (var p in _allProfiles) names.Add(p != null ? p.name : "None");
-            _profileDropdown.AddOptions(names);
-            _profileDropdown.onValueChanged.AddListener(OnProfileChanged);
+            if (_profileDropdown != null)
+            {
+                _profileDropdown.ClearOptions();
+                List<string> names = new List<string>();
+                if (_allProfiles != null)
+                {
+                    foreach (var p in _allProfiles) names.Add(p != null ? p.name : "None");
+                }
+                _profileDropdown.AddOptions(names);
+                _profileDropdown.onValueChanged.AddListener(OnProfileChanged);
+            }
 
             // 3. Setup Sliders
-            _intensitySlider.onValueChanged.AddListener(OnIntensityChanged);
+            if (_intensitySlider != null)
+            {
+                _intensitySlider.onValueChanged.AddListener(OnIntensityChanged);
+            }
 
             // 4. Setup Stem Sliders
-            for (int i = 0; i < _stemSliders.Length; i++)
+            if (_stemSliders != null)
             {
-                int index = i; // Local copy for closure capture
-                _stemSliders[i].value = 1.0f; // Default to max
-                _stemSliders[i].onValueChanged.AddListener((val) => OnStemVolumeChanged(index, val));
+                for (int i = 0; i < _stemSliders.Length; i++)
+                {
+                    if (_stemSliders[i] == null) continue;
+                    int index = i; // Local copy for closure capture
+                    _stemSliders[i].value = 1.0f; // Default to max
+                    _stemSliders[i].onValueChanged.AddListener((val) => OnStemVolumeChanged(index, val));
+                }
             }
 
             // 5. Initialize Defaults
-            _modeDropdown.value = 0; // Default to Gameplay
+            if (_modeDropdown != null) _modeDropdown.value = 0; // Default to Gameplay
             OnModeChanged(0);
         }
 
@@ -66,15 +83,18 @@ namespace DarkTowerTron.Core.AudioSystem
             }
 
             // Visual Feedback
-            _intensitySlider.interactable = isDebug;
-            _statusText.text = isDebug ? "MANUAL OVERRIDE ACTIVE" : "LISTENING TO GAMEPLAY...";
-            _statusText.color = isDebug ? Color.red : Color.green;
+            if (_intensitySlider != null) _intensitySlider.interactable = isDebug;
+            if (_statusText != null)
+            {
+                _statusText.text = isDebug ? "MANUAL OVERRIDE ACTIVE" : "LISTENING TO GAMEPLAY...";
+                _statusText.color = isDebug ? Color.red : Color.green;
+            }
         }
 
         private void OnIntensityChanged(float value)
         {
             // Only update if we are actually in Debug mode
-            if (_modeDropdown.value == 1 && _audioService != null)
+            if (_modeDropdown != null && _modeDropdown.value == 1 && _audioService != null)
             {
                 _audioService.SetDebugIntensity(value);
             }
@@ -90,7 +110,7 @@ namespace DarkTowerTron.Core.AudioSystem
 
         private void OnProfileChanged(int index)
         {
-            if (index >= 0 && index < _allProfiles.Count)
+            if (_audioService != null && _allProfiles != null && index >= 0 && index < _allProfiles.Count)
             {
                 _audioService.PlayMusicProfile(_allProfiles[index]);
             }

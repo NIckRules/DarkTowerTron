@@ -34,7 +34,8 @@ Single source of truth for active phases, deferred polish, and architectural deb
 - [x] Implement shared per-run JSONL `RunTelemetryLogger` (`controllerId`, scene, seed, TTFD, staggerKillRatio, Focus/Overdrive economy, Grit/Hull samples, distanceTraveled, stuckSeconds).
 - [x] Add test-time `SimulationMonitor` watchdogs (stuck detection, OOB/NaN/VoidFall, error/exception auto-fail).
 - [x] Add event-triggered camera snapshot capture (`RenderTexture` → PNG, safely skipped under `-nographics`).
-- [x] Build initial bot personas (`BotInputSource` + `BotPersonaConfig`): Traversal (obstacle avoidance), Kiter, Stagger-Hunter, and Chaos Fuzzer.
+- [x] Build initial bot personas (`BotInputSource` + `BotPersonaConfig`): Traversal (obstacle avoidance), Kiter, Stagger-Hunter, Chaos Fuzzer, and LevelRunner (hybrid traversal + combat + gap-dashing).
+- [x] Build live `0_Intro` stress harness (`LiveSceneStressTests` + `LevelRouteBuilder` + `-WithGraphics` PNG snapshots + `scripts/compare-telemetry.ps1`). Fixed `AudioDebugUI.Start()` NRE caught on first live run.
 - [ ] Add Architect boss pattern-probe bot (phase transitions, dodgeability verification).
 - [ ] Calibrate mid-skill bot reaction delay & aim noise against 3–5 human baseline runs.
 
