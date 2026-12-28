@@ -32,6 +32,9 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
         public string zoneId;
         public float tileSize = 5f;
         public string outputPrefabPath;
+        public string entrySpawnId;
+        public string musicProfilePath;
+        public string outputScenePath;
 
         public string floorPrefabPath = DefaultFloorPrefab;
         public string cornerPrefabPath = DefaultCornerPrefab;

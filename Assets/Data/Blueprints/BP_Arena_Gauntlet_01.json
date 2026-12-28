@@ -1,0 +1,32 @@
+{
+  "zoneId": "ARENA_GAUNTLET_01",
+  "tileSize": 5,
+  "entrySpawnId": "Start",
+  "musicProfilePath": "Assets/Data/Audio/Music/Profiles/Combat_Intensity.asset",
+  "outputPrefabPath": "Assets/Prefabs/Environment/Modules/Generated/Env_Gen_Arena_Gauntlet_01.prefab",
+  "outputScenePath": "Assets/Scenes/Tests/Arena_Gauntlet_01.unity",
+  "floorPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Floor_Square_05x05_01.prefab",
+  "cornerPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Floor_Corner_5x5.prefab",
+  "wallStraightPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Wall_Straight_5x5.prefab",
+  "wallCornerPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Wall_Corner_External_5x5.prefab",
+  "gatePrefabPath": "Assets/Prefabs/Environment/Props/Prop_Gate_Laser.prefab",
+  "barrelPrefabPath": "Assets/Prefabs/Environment/Props/Prop_Explosive_Barrel.prefab",
+  "anchorPrefabPath": "Assets/Prefabs/Environment/Props/Prop_Anchor_Crystal.prefab",
+  "waveAssetPaths": [
+    "Assets/Data/Waves/WA_Gauntlet_01_Skirmish.asset",
+    "Assets/Data/Waves/WA_Gauntlet_02_Breach.asset",
+    "Assets/Data/Waves/WA_Gauntlet_03_Vanguard.asset"
+  ],
+  "autoBakeWalls": true,
+  "grid": [
+    "####X####",
+    "1.......2",
+    ".S.....S.",
+    "..P.A.P..",
+    ".S.....S.",
+    "..P.A.P..",
+    ".S.....S.",
+    "3.......4",
+    "####E####"
+  ]
+}

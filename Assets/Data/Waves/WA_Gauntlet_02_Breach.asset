@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c00ec1be340b92143a5060df8ebbf3e9, type: 3}
+  m_Name: WA_Gauntlet_02_Breach
+  m_EditorClassIdentifier: 
+  waveName: WAVE 2 - BREACH
+  entries:
+  - enemyPrefab: {fileID: 3219024694404494821, guid: 4b198c7d670993e44b7353b1eeff09fd,
+      type: 3}
+    count: 2
+    rate: 0.6
+    spawnPointIndex: -1
+  - enemyPrefab: {fileID: 3473038045254472648, guid: 4258210b30713d64198428fb9f6b9fcc,
+      type: 3}
+    count: 2
+    rate: 0.7
+    spawnPointIndex: -1
+  - enemyPrefab: {fileID: 3473038045254472648, guid: fc07c4c7cd445f94580bcaad84f8c003,
+      type: 3}
+    count: 1
+    rate: 0.6
+    spawnPointIndex: -1
+  gruntPrefabs: []
+  maxGrunts: 0
+  gruntSpawnRate: 5

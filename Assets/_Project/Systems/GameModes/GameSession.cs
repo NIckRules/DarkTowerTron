@@ -5,6 +5,8 @@ using DarkTowerTron.Core.Events;
 using DarkTowerTron.Core.Physics; // For UnityCharacterMover
 using DarkTowerTron.Gameplay.Environment; // For PlayerStart
 using DarkTowerTron.Gameplay.Player; // For PlayerController
+using DarkTowerTron.Gameplay.Player.Bot;
+using DarkTowerTron.Systems.Telemetry;
 using DarkTowerTron.Systems.UI;
 using DarkTowerTron.Systems.TimeManagement;
 using DarkTowerTron.Core.Services;
@@ -29,9 +31,13 @@ namespace DarkTowerTron.Systems.GameModes
         [Header("Debug")]
         public string activeSpawnID = "Start";
 
+        [Header("Telemetry")]
+        [SerializeField] private bool _recordHumanTelemetry = true;
+
         private bool _isGameRunning = false;
         private bool _isPaused = false;
         private GameControls _controls;
+        private RunTelemetryLogger _humanTelemetry;
         
         // Cache the player locally
         private PlayerController _player;
@@ -58,6 +64,7 @@ namespace DarkTowerTron.Systems.GameModes
 
         private void OnDestroy()
         {
+            StopHumanTelemetry(survived: false);
             _controls?.Dispose();
         }
 
@@ -110,6 +117,8 @@ namespace DarkTowerTron.Systems.GameModes
                 var health = _player.GetComponent<PlayerHealth>();
                 if (health) health.ForceUpdateUI();
             }
+
+            StartHumanTelemetryIfAppropriate();
             
             // Note: We no longer call WaveService.StartGame(). 
             // The WaveTriggers in the level will handle spawning when the player enters.
@@ -147,12 +156,14 @@ namespace DarkTowerTron.Systems.GameModes
 
         public void RestartGame()
         {
+            StopHumanTelemetry(survived: false);
             SetGameTimeScale(1f);
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
         public void QuitGame()
         {
+            StopHumanTelemetry(survived: false);
             Debug.Log("EXITING...");
             Application.Quit();
 #if UNITY_EDITOR
@@ -166,6 +177,7 @@ namespace DarkTowerTron.Systems.GameModes
         {
             if (!_isGameRunning) return;
             _isGameRunning = false;
+            StopHumanTelemetry(survived: false);
             SetGameTimeScale(0.2f);
             if (uiManager) uiManager.ShowGameOver();
             if (_player) _player.ToggleInput(false);
@@ -175,9 +187,43 @@ namespace DarkTowerTron.Systems.GameModes
         {
             if (!_isGameRunning) return;
             _isGameRunning = false;
+            StopHumanTelemetry(survived: true);
             SetGameTimeScale(0.5f);
             if (uiManager) uiManager.ShowVictory();
             if (_player) _player.ToggleInput(false);
+        }
+
+        private void StartHumanTelemetryIfAppropriate()
+        {
+            if (!_recordHumanTelemetry || _player == null) return;
+            if (_player.ActiveInput is BotInputSource) return;
+
+            var existingLoggers = FindObjectsOfType<RunTelemetryLogger>();
+            for (int i = 0; i < existingLoggers.Length; i++)
+            {
+                if (existingLoggers[i] != null && existingLoggers[i].IsRecording)
+                    return;
+            }
+
+            if (_humanTelemetry == null)
+            {
+                _humanTelemetry = GetComponent<RunTelemetryLogger>();
+                if (_humanTelemetry == null)
+                    _humanTelemetry = gameObject.AddComponent<RunTelemetryLogger>();
+            }
+
+            _humanTelemetry.writeToDisk = true;
+            _humanTelemetry.autoBindLoadedEventChannels = true;
+            _humanTelemetry.sampleIntervalSeconds = 0.2f;
+            _humanTelemetry.BeginRun(_player, controllerIdOverride: "Human");
+        }
+
+        private void StopHumanTelemetry(bool survived)
+        {
+            if (_humanTelemetry != null && _humanTelemetry.IsRecording)
+            {
+                _humanTelemetry.EndRun(survived);
+            }
         }
 
         private void ResolveInitialMusic(Zone parentZone)

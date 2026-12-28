@@ -5,7 +5,9 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using DarkTowerTron.Core;
+using DarkTowerTron.Core.AudioSystem;
 using DarkTowerTron.Core.Data;
+using DarkTowerTron.Core.Events;
 using DarkTowerTron.Gameplay.Environment;
 using DarkTowerTron.Gameplay.Environment.Blueprints;
 
@@ -21,6 +23,8 @@ namespace DarkTowerTron.Gameplay.Editor
         public const string DefaultDemoBlueprint = "Assets/Data/Blueprints/BP_Arena_Demo.json";
         public const string PreviewOutputDir = "Logs/Blueprints";
         private const string FallbackWallMaterialPath = "Assets/Art/Materials/Environment/Mat_Grid_Wall.mat";
+        private const string AnnouncementEventPath = "Assets/Data/Events/UI/Event_Announcement_Text.asset";
+        private const string CountdownEventPath = "Assets/Data/Events/UI/Event_Countdown.asset";
 
         [MenuItem("Tools/DarkTowerTron/Build Zone From Blueprint...")]
         public static void MenuBuildSingle()
@@ -33,7 +37,7 @@ namespace DarkTowerTron.Gameplay.Editor
                 ? absPath.Substring(projectRoot.Length + 1).Replace('\\', '/')
                 : absPath;
 
-            var prefab = BuildFromJsonPath(relPath, renderPreview: true);
+            var prefab = BuildFromJsonPath(relPath, renderPreview: true, buildScene: true);
             if (prefab != null)
             {
                 EditorGUIUtility.PingObject(prefab);
@@ -89,7 +93,7 @@ namespace DarkTowerTron.Gameplay.Editor
             GameObject prefab = null;
             try
             {
-                prefab = BuildFromJsonPath(blueprintPath, renderPreview);
+                prefab = BuildFromJsonPath(blueprintPath, renderPreview, buildScene: true);
             }
             catch (Exception ex)
             {
@@ -104,7 +108,7 @@ namespace DarkTowerTron.Gameplay.Editor
             }
         }
 
-        public static GameObject BuildFromJsonPath(string jsonAssetPath, bool renderPreview = false)
+        public static GameObject BuildFromJsonPath(string jsonAssetPath, bool renderPreview = false, bool buildScene = false)
         {
             if (string.IsNullOrWhiteSpace(jsonAssetPath))
             {
@@ -151,12 +155,21 @@ namespace DarkTowerTron.Gameplay.Editor
 
             string prefabName = Path.GetFileNameWithoutExtension(bp.outputPrefabPath);
             GameObject root = new GameObject(prefabName);
+            GameObject savedPrefab = null;
 
             try
             {
                 Zone zone = root.AddComponent<Zone>();
                 zone.zoneID = bp.zoneId;
                 zone.tileSize = bp.tileSize;
+                if (!string.IsNullOrWhiteSpace(bp.musicProfilePath))
+                {
+                    var music = AssetDatabase.LoadAssetAtPath<MusicProfileSO>(bp.musicProfilePath);
+                    if (music != null)
+                        zone.zoneMusicProfile = music;
+                    else
+                        Debug.LogWarning($"[ZoneBuilder] Missing MusicProfileSO at '{bp.musicProfilePath}'.");
+                }
                 zone.wallSet = new List<WallDefinition>();
                 if (wallStraightPrefab != null)
                     zone.wallSet.Add(new WallDefinition { category = SocketCategory.Wall_Straight_5x5, prefab = wallStraightPrefab });
@@ -233,7 +246,7 @@ namespace DarkTowerTron.Gameplay.Editor
                                     entryGo.transform.SetParent(root.transform, false);
                                     entryGo.transform.localPosition = localPos + new Vector3(0f, 0.1f, 0f);
                                     var ps = entryGo.AddComponent<PlayerStart>();
-                                    ps.spawnID = $"{bp.zoneId}_Entry";
+                                    ps.spawnID = string.IsNullOrWhiteSpace(bp.entrySpawnId) ? $"{bp.zoneId}_Entry" : bp.entrySpawnId;
                                     entryTransform = entryGo.transform;
                                     break;
                                 }
@@ -291,8 +304,8 @@ namespace DarkTowerTron.Gameplay.Editor
                 }
 
                 // Orient EntryPoint inward and ExitPoint outward
-                Vector2 entryOutDir = GetPreferredExteriorDirection(entryCell, cellChars, preferredFallback: new Vector2Int(0, 1));
-                Vector2 exitOutDir = GetPreferredExteriorDirection(exitCell, cellChars, preferredFallback: new Vector2Int(0, -1));
+                Vector2Int entryOutDir = GetPreferredExteriorDirection(entryCell, cellChars, preferredFallback: new Vector2Int(0, -1));
+                Vector2Int exitOutDir = GetPreferredExteriorDirection(exitCell, cellChars, preferredFallback: new Vector2Int(0, 1));
 
                 if (entryTransform != null)
                 {
@@ -308,10 +321,10 @@ namespace DarkTowerTron.Gameplay.Editor
                         exitTransform.localRotation = Quaternion.LookRotation(outward.normalized, Vector3.up);
                 }
 
-                // Open exterior doorway sockets on E and X, and open neighbor sockets facing E/X
-                OpenDoorwaySockets(entryCell, tileLookup, cellChars, root.transform);
+                // Open only the preferred exterior doorway socket on E and X (preserving side walls on protruding alcoves)
+                OpenDoorwaySockets(entryCell, entryOutDir, tileLookup, cellChars, root.transform);
                 if (validation.HasExit)
-                    OpenDoorwaySockets(exitCell, tileLookup, cellChars, root.transform);
+                    OpenDoorwaySockets(exitCell, exitOutDir, tileLookup, cellChars, root.transform);
 
                 // Place optional ArenaGate at Exit doorway when waves are configured
                 bool hasWaves = bp.waveAssetPaths != null && bp.waveAssetPaths.Length > 0;
@@ -319,9 +332,14 @@ namespace DarkTowerTron.Gameplay.Editor
                 {
                     Vector3 exitPos = ZoneBlueprintValidator.CellToLocalPosition(exitCell.y, exitCell.x, rows, maxCols, bp.tileSize);
                     Vector3 outward = new Vector3(exitOutDir.x, 0f, exitOutDir.y).normalized;
+                    int exitNeighbors = CountCardinalNeighbors(exitCell, cellChars);
+                    // On protruding exit alcoves (1 neighbor), lock the inward edge so the X tile stays a safe Victory pad behind the gate
+                    Vector3 gateOffset = exitNeighbors == 1
+                        ? -outward * (bp.tileSize * 0.5f)
+                        : outward * (bp.tileSize * 0.5f);
                     GameObject gateGo = (GameObject)PrefabUtility.InstantiatePrefab(gatePrefab, root.transform);
                     gateGo.name = "Gate_Exit";
-                    gateGo.transform.localPosition = exitPos + outward * (bp.tileSize * 0.5f);
+                    gateGo.transform.localPosition = exitPos + gateOffset;
                     gateGo.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
                     var gateComp = gateGo.GetComponent<ArenaGate>();
                     if (gateComp != null)
@@ -367,6 +385,12 @@ namespace DarkTowerTron.Gameplay.Editor
                         SetObjectList(ctrlSO.FindProperty("_gates"), gates);
                         ctrlSO.FindProperty("_useCountdown").boolValue = true;
                         ctrlSO.FindProperty("_countdownDuration").floatValue = 1.5f;
+                        var announceEvent = AssetDatabase.LoadAssetAtPath<StringEventChannelSO>(AnnouncementEventPath);
+                        if (announceEvent != null)
+                            ctrlSO.FindProperty("_announcementEvent").objectReferenceValue = announceEvent;
+                        var countdownEvent = AssetDatabase.LoadAssetAtPath<StringEventChannelSO>(CountdownEventPath);
+                        if (countdownEvent != null)
+                            ctrlSO.FindProperty("_countdownEvent").objectReferenceValue = countdownEvent;
                         ctrlSO.ApplyModifiedPropertiesWithoutUndo();
 
                         var trigGo = new GameObject("EncounterTrigger");
@@ -407,12 +431,19 @@ namespace DarkTowerTron.Gameplay.Editor
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
                 Debug.Log($"<color=green>[ZoneBuilder]</color> Built '{bp.zoneId}' -> {bp.outputPrefabPath}");
-                return AssetDatabase.LoadAssetAtPath<GameObject>(bp.outputPrefabPath);
+                savedPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(bp.outputPrefabPath);
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(root);
             }
+
+            if (buildScene && savedPrefab != null && !string.IsNullOrWhiteSpace(bp.outputScenePath))
+            {
+                ZoneSceneBuilder.BuildSceneForZone(savedPrefab, bp.outputScenePath, bp.tileSize);
+            }
+
+            return savedPrefab;
         }
 
         private static GameObject LoadRequiredPrefab(string assetPath, string fieldName)
@@ -461,12 +492,25 @@ namespace DarkTowerTron.Gameplay.Editor
             return preferredFallback;
         }
 
+        private static int CountCardinalNeighbors(Vector2Int cell, Dictionary<Vector2Int, char> floorCells)
+        {
+            int count = 0;
+            if (floorCells.ContainsKey(cell + new Vector2Int(0, -1))) count++;
+            if (floorCells.ContainsKey(cell + new Vector2Int(0, 1))) count++;
+            if (floorCells.ContainsKey(cell + new Vector2Int(1, 0))) count++;
+            if (floorCells.ContainsKey(cell + new Vector2Int(-1, 0))) count++;
+            return count;
+        }
+
         private static void OpenDoorwaySockets(
             Vector2Int cell,
+            Vector2Int outwardWorldDir,
             Dictionary<Vector2Int, TileInfo> tileLookup,
             Dictionary<Vector2Int, char> floorCells,
             Transform zoneRoot)
         {
+            Vector2Int outwardGridDelta = new Vector2Int(outwardWorldDir.x, -outwardWorldDir.y);
+
             if (tileLookup.TryGetValue(cell, out TileInfo doorTile) && doorTile != null && doorTile.sockets != null)
             {
                 Vector3 tileLocal = zoneRoot.InverseTransformPoint(doorTile.transform.position);
@@ -475,7 +519,7 @@ namespace DarkTowerTron.Gameplay.Editor
                     if (socket == null || socket.category == SocketCategory.Wall_Diagonal_5x5) continue;
                     Vector3 dir = zoneRoot.InverseTransformPoint(socket.transform.position) - tileLocal;
                     Vector2Int gridDir = DirToGridDelta(dir);
-                    if (!floorCells.ContainsKey(cell + gridDir))
+                    if (gridDir == outwardGridDelta && !floorCells.ContainsKey(cell + gridDir))
                     {
                         socket.category = SocketCategory.Open_Connector;
                     }

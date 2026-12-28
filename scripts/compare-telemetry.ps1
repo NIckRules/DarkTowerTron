@@ -1,5 +1,6 @@
 param(
     [string]$TelemetryDir = 'Logs/Telemetry',
+    [string]$Scene = '',
     [int]$Last = 20
 )
 
@@ -34,6 +35,7 @@ foreach ($file in $files) {
     if (-not $summaryLine) { continue }
 
     $s = $summaryLine | ConvertFrom-Json
+    if (-not [string]::IsNullOrWhiteSpace($Scene) -and $s.sceneName -ne $Scene) { continue }
     [void]$rows.Add([PSCustomObject]@{
         File         = $file.Name
         Controller   = $s.controllerId
