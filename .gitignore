@@ -94,3 +94,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.code-workspace
+
+# -----------------------------
+# Generated Codebase Exports
+# -----------------------------
+/docs/export/
