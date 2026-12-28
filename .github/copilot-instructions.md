@@ -100,6 +100,13 @@ Assets/
   ```powershell
   Get-Process Unity -ErrorAction SilentlyContinue
   ```
+* Automated EditMode & PlayMode test runner (results and logs written to `Logs/TestResults/`):
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\run-unity-tests.ps1 -Platform All
+  # Or target a single suite / filter:
+  powershell -ExecutionPolicy Bypass -File .\scripts\run-unity-tests.ps1 -Platform EditMode
+  powershell -ExecutionPolicy Bypass -File .\scripts\run-unity-tests.ps1 -Platform PlayMode -TestFilter "WaveServiceTests"
+  ```
 * Headless compile check (use `[System.Diagnostics.Process]::Start` so PowerShell waits reliably on `Unity.exe` and captures its exit code):
   ```powershell
   $logFile = "$env:TEMP\dtt_unity_compile.log"

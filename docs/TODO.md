@@ -15,12 +15,12 @@ Single source of truth for active phases, deferred polish, and architectural deb
 ---
 
 ## Phase 2 — Unity CLI + Automated Test Foundation
-- [ ] Create local PowerShell test runner script (`scripts/run-unity-tests.ps1`) wrapping `Unity.exe -batchmode -runTests` for EditMode and PlayMode.
-- [ ] Add **EditMode** validators:
+- [x] Create local PowerShell test runner script (`scripts/run-unity-tests.ps1`) wrapping `Unity.exe -batchmode -runTests` for EditMode and PlayMode.
+- [x] Add **EditMode** validators:
   - Missing script / broken prefab reference checks.
   - `WaveDefinitionSO` validation (non-null prefabs, `DamageReceiver` present, valid counts/rates).
-  - `Zone` / `TileInfo` / `TileSocket` grid snap & boundary checks.
-- [ ] Add **PlayMode** core tests:
+  - `Zone` / `TileInfo` / `TileSocket` grid snap & boundary checks (module `Zone.tileSize` & `wallSet` validated; tile snap/boundary checks can expand in Phase 4).
+- [x] Add **PlayMode** core tests:
   - `DamageReceiver` single-death dispatch (`Kill(true)`, `Kill(false)`, natural HP depletion).
   - `PoolService` duplicate-despawn guard & clean reuse.
   - `WaveService` Elimination & Reinforcement completion (zero deadlock).

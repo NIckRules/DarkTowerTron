@@ -117,7 +117,6 @@ GameObject:
   - component: {fileID: 1675961125911624443}
   - component: {fileID: 5943469654723181332}
   - component: {fileID: 4178352096548772990}
-  - component: {fileID: -5164728706294159334}
   m_Layer: 8
   m_Name: Proj_Player_Homing
   m_TagString: Projectile
@@ -214,16 +213,3 @@ MonoBehaviour:
   meshRenderer: {fileID: 7853976462343550844}
   friendlyMaterial: {fileID: 2100000, guid: 3a04aa1b05131a14e9ff984a6458bdc6, type: 2}
   hostileMaterial: {fileID: 2100000, guid: 77736e828f9e8074798c85575b33cf35, type: 2}
---- !u!114 &-5164728706294159334
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4044515353307923508}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c38d3e5802833c446bc80af29d9977b8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  turnSpeed: 5

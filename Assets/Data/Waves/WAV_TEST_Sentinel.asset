@@ -19,7 +19,6 @@ MonoBehaviour:
     count: 1
     rate: 0
     spawnPointIndex: -1
-  gruntPrefabs:
-  - {fileID: 3473038045254472648, guid: 1513d0ac6f440b04981069a6ebcff7b7, type: 3}
-  maxGrunts: 5
+  gruntPrefabs: []
+  maxGrunts: 0
   gruntSpawnRate: 3
