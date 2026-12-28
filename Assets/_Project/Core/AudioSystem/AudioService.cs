@@ -14,12 +14,22 @@ namespace DarkTowerTron.Core.AudioSystem
         [Header("Settings")]
         [SerializeField] private int _initialPoolSize = 10;
 
+        [Header("Mixing")]
+        [SerializeField] private UnityEngine.Audio.AudioMixerGroup _sfxMixerGroup;
+
         [Header("Dynamic State")]
         [Range(0f, 1f)] public float combatIntensity = 0f;
         [SerializeField] private float _intensityDecaySpeed = 0.2f;
 
+        [Header("Debug / Testing")]
+        [SerializeField] private bool _debugOverride = false;
+        [Range(0f, 1f)] [SerializeField] private float _debugIntensity = 0f;
+
         private List<AudioSource> _sfxPool;
         private MusicProfileSO _activeProfile;
+
+        // Default to 1.0 (Full Volume) for all 4 stems
+        private float[] _debugStemOverrides = new float[] { 1f, 1f, 1f, 1f };
 
         private void Awake()
         {
@@ -34,13 +44,21 @@ namespace DarkTowerTron.Core.AudioSystem
         {
             if (_musicManager != null && _activeProfile != null)
             {
-                // 1. Decay intensity naturally
-                combatIntensity = Mathf.MoveTowards(combatIntensity, 0f, _intensityDecaySpeed * Time.deltaTime);
+                // 1. Calculate Intensity
+                float targetIntensity = _debugOverride ? _debugIntensity : combatIntensity;
+                if (!_debugOverride)
+                    combatIntensity = Mathf.MoveTowards(combatIntensity, 0f, _intensityDecaySpeed * Time.deltaTime);
 
-                // 2. Ask Profile for volumes
-                float[] vols = _activeProfile.GetLayerVolumes(combatIntensity);
+                // 2. Get Base Volumes from Profile
+                float[] vols = _activeProfile.GetLayerVolumes(targetIntensity);
 
-                // 3. Apply to Manager
+                // 3. Apply Overrides (The Mixing Desk Logic)
+                for (int i = 0; i < 4; i++)
+                {
+                    vols[i] *= _debugStemOverrides[i];
+                }
+
+                // 4. Send to Manager
                 _musicManager.SyncVolumes(vols);
             }
         }
@@ -68,6 +86,28 @@ namespace DarkTowerTron.Core.AudioSystem
             _musicManager?.StopMusic(fadeDuration);
         }
 
+        // --- Debug Mode ---
+
+        public void SetDebugMode(bool active)
+        {
+            _debugOverride = active;
+            // When turning OFF debug, snap game intensity to 0 so we don't blast the player
+            if (!active) combatIntensity = 0f;
+        }
+
+        public void SetDebugIntensity(float value)
+        {
+            _debugIntensity = value;
+        }
+
+        public void SetStemVolumeOverride(int stemIndex, float value)
+        {
+            if (stemIndex >= 0 && stemIndex < _debugStemOverrides.Length)
+            {
+                _debugStemOverrides[stemIndex] = value;
+            }
+        }
+
         // --- SFX Logic ---
 
         private void InitializePool()
@@ -81,6 +121,9 @@ namespace DarkTowerTron.Core.AudioSystem
             GameObject obj = new GameObject("SFX_Source");
             obj.transform.SetParent(transform);
             var source = obj.AddComponent<AudioSource>();
+
+            // Route to Mixer
+            source.outputAudioMixerGroup = _sfxMixerGroup;
 
             // Isometric settings
             source.minDistance = 20f;

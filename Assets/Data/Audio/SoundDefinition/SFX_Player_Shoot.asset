@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SFX_Player_Shoot
   m_EditorClassIdentifier: 
   clips:
-  - {fileID: 8300000, guid: d2aee65530eed7a44846bdfbb2b610aa, type: 3}
+  - {fileID: 8300000, guid: 6853b296e865e844b97e74a31407c58d, type: 3}
   volume: 0.5
   pitch: 0.9
   randomizePitch: 1

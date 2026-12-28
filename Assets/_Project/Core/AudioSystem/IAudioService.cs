@@ -15,5 +15,10 @@ namespace DarkTowerTron.Core.AudioSystem
         void PlayMusicProfile(MusicProfileSO profile);
         void SetCombatIntensity(float intensity);
         void StopMusic(float fadeDuration = 1f);
+
+        // --- Debug ---
+        void SetDebugMode(bool active);
+        void SetDebugIntensity(float value);
+        void SetStemVolumeOverride(int stemIndex, float value);
     }
 }
