@@ -5,6 +5,7 @@ using DarkTowerTron.Core;
 using DarkTowerTron.Core.Input;
 using DarkTowerTron.Core.Services;
 using DarkTowerTron.Gameplay.Combat;
+using DarkTowerTron.Gameplay.Environment;
 using DarkTowerTron.Systems.Waves;
 
 namespace DarkTowerTron.Gameplay.Player.Bot
@@ -31,6 +32,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
 
         private float _reactionTimer;
         private float _dashCooldownTimer;
+        private float _gloryKillCooldownTimer;
         private float _chaosChangeTimer;
         private Vector3 _chaosDir = Vector3.forward;
         private ICombatTarget _cachedTarget;
@@ -59,6 +61,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             HasCompletedWaypoints = false;
             _reactionTimer = 0f;
             _dashCooldownTimer = 0f;
+            _gloryKillCooldownTimer = 0f;
             _chaosChangeTimer = 0f;
             _cachedTarget = null;
             _cachedProjectileThreat = false;
@@ -101,6 +104,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
 
             float dt = Time.deltaTime;
             if (_dashCooldownTimer > 0f) _dashCooldownTimer -= dt;
+            if (_gloryKillCooldownTimer > 0f) _gloryKillCooldownTimer -= dt;
 
             // Human-like reaction cadence for perception updates
             _reactionTimer -= dt;
@@ -144,6 +148,7 @@ namespace DarkTowerTron.Gameplay.Player.Bot
                 {
                     var col = _enemyBuffer[i];
                     if (col == null) continue;
+                    if (col.GetComponentInParent<Prop_Anchor>() != null) continue;
 
                     var target = col.GetComponentInParent<ICombatTarget>();
                     if (IsTargetDead(target)) continue;
@@ -295,8 +300,9 @@ namespace DarkTowerTron.Gameplay.Player.Bot
                 FireSecondary = false;
                 FirePrimary = dist <= 6.5f;
 
-                if (dist <= 12f)
+                if (dist <= 12f && _gloryKillCooldownTimer <= 0f)
                 {
+                    _gloryKillCooldownTimer = 0.35f;
                     OnGloryKill?.Invoke();
                 }
             }

@@ -5,7 +5,8 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "DarkTowerTron.Runtime",
-        "DarkTowerTron.Input"
+        "DarkTowerTron.Input",
+        "DarkTowerTron.Gameplay.Editor"
     ],
     "includePlatforms": [
         "Editor"

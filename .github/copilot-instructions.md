@@ -83,6 +83,7 @@ Assets/
 ### 7. Modular Environment
 * Discrete **5×5m grid**: `Zone`, `TileInfo`, `TileSocket` (`Assets/_Project/Gameplay/Environment/`).
 * Modular prefabs live in `Assets/Prefabs/Environment/Tiles/Modular/` and `Assets/Prefabs/Environment/Modules/`.
+* JSON/ASCII co-design blueprints live in `Assets/Data/Blueprints/*.json` (`ZoneBlueprint` + `ZoneBlueprintValidator` in `Assets/_Project/Gameplay/Environment/Blueprints/`); `ZoneWallBaker` and `ZoneBuilder` (`Assets/_Project/Gameplay/Environment/Editor/`) generate prefabs into `Assets/Prefabs/Environment/Modules/Generated/` and top-down previews into `Logs/Blueprints/`.
 
 ---
 
@@ -110,6 +111,8 @@ Assets/
   powershell -ExecutionPolicy Bypass -File .\scripts\run-unity-tests.ps1 -Platform PlayMode -TestFilter "LiveSceneStressTests" -WithGraphics
   # Compare Human vs Bot JSONL telemetry runs:
   powershell -ExecutionPolicy Bypass -File .\scripts\compare-telemetry.ps1
+  # Build a modular Zone prefab from a JSON/ASCII blueprint (and optional top-down preview PNG):
+  powershell -ExecutionPolicy Bypass -File .\scripts\build-zone.ps1 -Blueprint Assets/Data/Blueprints/BP_Arena_Demo.json -WithGraphics
   ```
 * Headless compile check (use `[System.Diagnostics.Process]::Start` so PowerShell waits reliably on `Unity.exe` and captures its exit code):
   ```powershell

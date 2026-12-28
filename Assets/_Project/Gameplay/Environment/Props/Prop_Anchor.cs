@@ -93,12 +93,10 @@ namespace DarkTowerTron.Gameplay.Environment
             // 2. Wait
             yield return new WaitForSeconds(respawnTime);
 
-            // 3. Reset Health
-            // We need to revive the Vitality/Stagger modules manually
+            // 3. Reset Health, Stagger, and DamageReceiver._deathDispatched
             if (_receiver != null)
             {
-                if (_receiver.Vitality != null) _receiver.Vitality.Revive();
-                if (_receiver.Stagger != null) _receiver.Stagger.ResetStagger();
+                _receiver.Initialize(null);
             }
 
             if (_visuals != null) _visuals.ResetVisuals();

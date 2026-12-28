@@ -1,0 +1,25 @@
+{
+  "zoneId": "ARENA_DEMO_01",
+  "tileSize": 5,
+  "outputPrefabPath": "Assets/Prefabs/Environment/Modules/Generated/Env_Gen_Arena_Demo.prefab",
+  "floorPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Floor_Square_05x05_01.prefab",
+  "cornerPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Floor_Corner_5x5.prefab",
+  "wallStraightPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Wall_Straight_5x5.prefab",
+  "wallCornerPrefabPath": "Assets/Prefabs/Environment/Tiles/Modular/Tile_Wall_Corner_External_5x5.prefab",
+  "gatePrefabPath": "Assets/Prefabs/Environment/Props/Prop_Gate_Laser.prefab",
+  "barrelPrefabPath": "Assets/Prefabs/Environment/Props/Prop_Explosive_Barrel.prefab",
+  "anchorPrefabPath": "Assets/Prefabs/Environment/Props/Prop_Anchor_Crystal.prefab",
+  "waveAssetPaths": [
+    "Assets/Data/Waves/WA_1_3Sen.asset"
+  ],
+  "autoBakeWalls": true,
+  "grid": [
+    "1..X..2",
+    ".S...S.",
+    ".......",
+    "..P.A..",
+    ".......",
+    ".S...S.",
+    "3..E..4"
+  ]
+}

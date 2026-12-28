@@ -42,14 +42,15 @@ Single source of truth for active phases, deferred polish, and architectural deb
 ---
 
 ## Phase 4 — Co-Design Pipelines (Maps & Blender CLI)
-- [ ] Design readable JSON/ASCII `ZoneBlueprint` schema for co-designing modular 5×5m rooms in chat.
-- [ ] Build `ZoneBuilder` Editor/CLI generator that instantiates `Tile_*_5x5` prefabs, fills `TileSocket` walls, wires `ArenaController` + `ArenaGate`s, and exports a top-down preview PNG.
+- [x] Design readable JSON/ASCII `ZoneBlueprint` schema for co-designing modular 5×5m rooms in chat.
+- [x] Build `ZoneBuilder` Editor/CLI generator that instantiates `Tile_*_5x5` prefabs, fills `TileSocket` walls, wires `ArenaController` + `ArenaGate`s, and exports a top-down preview PNG.
 - [ ] Establish Blender headless Python CLI draft `.fbx` workflow aligned with 5×5m snap conventions and `PaletteService` material slots.
 
 ---
 
 ## Polish & Audio Backlog
 - [ ] **Room 2 music transition delay/cut:** Switch music `.wav` stems to Vorbis + Streaming / Preload Audio Data, schedule stems together via `PlayScheduled(AudioSettings.dspTime + 0.05)`, and add A/B dual-deck 4-stem crossfade in `MusicManager`.
+- [ ] Repair `Prop_Explosive_Barrel.prefab`: replace missing material GUID (`1a0fad096e911c14fab81f73ccd6ac38`, renders magenta) and wire `DamageReceiver` + `EnemyVisuals` (`Enemy_Visual_Default.asset`) required by `Prop_Explosive.cs`.
 - [ ] Verify exit gate wiring & close speed in `0_Intro.unity` (Arena 1 / Gap / Arena 2) so fast players cannot dash out of an uncleared room before gates lock.
 - [ ] Snap Cinemachine camera to player on `BeginGame()` in `0_Intro.unity` so frame 0 doesn't peek across the floor edge.
 - [ ] Wire `UIView` components explicitly on `GameOverPanel`, `VictoryPanel`, `PausePanel`, `TutorialPanel`, and `HUD_Group` inside `UI_Overlay_HUD.prefab` / `[SYSTEM].prefab` (keeping `UIManager` runtime auto-resolution strictly as fallback).
