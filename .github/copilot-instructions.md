@@ -1,107 +1,116 @@
-# DarkTowerTron - Copilot Instructions
+# DarkTowerTron - AI & Contributor Instructions
 
 ## Project Overview
-Unity arena shooter using URP. Fast-paced DOOM-inspired combat with wave-based progression, stagger/execution mechanics, and context-steering AI.
+Fast-paced isometric/top-down arena shooter built in **Unity 2022.3.62f3** (URP 14.0.12). Push-forward combat loop: stagger enemies with Gun/Beam weapons, execute staggered enemies ("Glory Kill") to restore **Grit** and **Focus**, spend Focus on **Blitz/Dash** (with optional projectile reflection/parry), and push into **Overdrive**.
 
-## Architecture
+* **Key Packages:** URP `14.0.12`, Input System `1.14.2`, Cinemachine `2.10.5`, TextMeshPro `3.0.7`, Timeline `1.7.7`, Test Framework `1.1.33`, Recorder `4.0.3`, **DOTween** (`Assets/Plugins/Demigiant/DOTween/`).
+* **Primary Build Scene:** `Assets/Scenes/Levels/0_INTRO/0_Intro.unity`.
+* **Living Docs:**
+  * Architecture & standards: [coding_standards.md](../../Assets/Doc/LLM/coding_standards.md)
+  * Roadmap & deferred backlog: [TODO.md](../../docs/TODO.md)
+  * Manual validation checklist: [Tests.md](../../Tests/Tests.md)
+  * Legacy prototype docs are archived in `Assets/Doc/Archive/` — **do not** treat them as active specs.
 
-### Namespace Structure
-```
-DarkTowerTron.Core       → Interfaces, GameEvents, GameConstants, Data (ScriptableObjects)
-DarkTowerTron.Player     → PlayerController, PlayerHealth, PlayerEnergy, weapons
-DarkTowerTron.Enemy      → EnemyController, EnemyMotor, agent variants (Chaser/Sentinel/Guardian/Sniper)
-DarkTowerTron.Managers   → GameSession, WaveDirector, PoolManager, GameFeel (singleton managers)
-DarkTowerTron.AI.Core    → ContextSolver, AIData, SteeringBehavior (context-steering AI system)
-DarkTowerTron.AI.FSM     → StateMachine, State (finite state machine for enemy behaviors)
-DarkTowerTron.Combat     → Projectile, HazardZone
-DarkTowerTron.Physics    → KinematicMover (custom physics)
-```
+---
 
-### Core Patterns
+## Folder & Assembly Structure
 
-**Event-Driven Communication** - Use `GameEvents` static class for decoupled messaging:
-```csharp
-// Subscribe in OnEnable/Start, unsubscribe in OnDisable/OnDestroy
-GameEvents.OnEnemyKilled += OnEnemyKilled;  // Signature: (Vector3 pos, EnemyStatsSO stats, bool rewardPlayer)
-GameEvents.OnPlayerHit += OnPlayerHit;
-// CRITICAL: Call GameEvents.Cleanup() when unloading scenes
-```
+All game code lives under `Assets/_Project/`:
 
-**Object Pooling** - Never use `Destroy()` for frequently spawned objects:
-```csharp
-// Spawn via pool
-GameObject obj = PoolManager.Instance.Spawn(prefab, position, rotation);
-// Return to pool (calls IPoolable.OnDespawn)
-PoolManager.Instance.Despawn(obj);
-// Implement IPoolable for initialization/cleanup
-```
-
-**Damage System** - Use `IDamageable` interface with `DamageInfo` struct:
-```csharp
-DamageInfo info = new DamageInfo {
-    damageAmount = 10f,
-    staggerAmount = 0.4f,
-    pushDirection = direction,
-    pushForce = 10f,
-    source = gameObject,
-    isRedirected = false  // True for reflected projectiles (instant kill)
-};
-target.TakeDamage(info);
+```text
+Assets/
+├── _Project/
+│   ├── DarkTowerTron.Runtime.asmdef        (All runtime code under Core, Gameplay, Systems)
+│   ├── Core/                               (Services, Events, Data SOs, AudioSystem, Feedback, Physics, Patterns, Debugging)
+│   │   └── Editor/                         (DarkTowerTron.Core.Editor.asmdef)
+│   ├── Gameplay/                           (AI, Cameras, Combat, Enemies, Environment, Player, Visuals)
+│   │   └── Environment/Editor/             (DarkTowerTron.Gameplay.Editor.asmdef)
+│   ├── Systems/                            (Bootstrapper, GameModes, Level, Narrative, Persistence, Score, Stats, TimeManagement, UI, VFX, Visuals, Waves, Debugging)
+│   │   └── Persistence/Editor/             (DarkTowerTron.Systems.Editor.asmdef)
+│   └── Tests/
+│       ├── EditMode/                       (DarkTowerTron.Tests.EditMode.asmdef)
+│       └── PlayMode/                       (DarkTowerTron.Tests.PlayMode.asmdef)
+├── Data/                                   (ScriptableObject assets: AI, Audio, Bosses, Enemies, Events, Feedback, Narrative, Perks, Player, Visuals, Waves)
+├── Prefabs/                                (Combat, Enemies, Environment, Paths, Player, SFX, Systems, UI)
+├── Scenes/                                 (Levels/0_INTRO/0_Intro.unity, ARENA_Creation.unity, prototypes)
+├── Settings/Input/                         (DarkTowerTron.Input.asmdef — generated GameControls)
+└── Plugins/Demigiant/DOTween/Modules/      (DOTween.Modules.asmdef — UI/Audio extension methods)
 ```
 
-**ScriptableObject Data** - Enemy stats and wave configs are in `Assets/Data/`:
-- `EnemyStatsSO`: movement, stagger thresholds, rewards, shield settings
-- `WaveDefinitionSO`: wave composition, grunt reinforcement rules
-- `AttackPatternSO`: attack behaviors for ranged enemies
+---
 
-### Enemy AI System
+## Core Architectural Patterns
 
-**Context Steering** (`Assets/Modules/AI/Core/`):
-- `AIData`: Holds detected targets and obstacles
-- `ContextSolver`: Combines 8-direction interest/danger maps from behaviors
-- `SteeringBehavior`: Base class for seek/flee/obstacle avoidance
+### 1. Bootstrapping & `ServiceLocator`
+* `BootLoader.cs` (`[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]`) spawns `Assets/_Project/Core/Resources/[GlobalSystems].prefab` carrying `Bootstrapper.cs`.
+* Services implement `IGameService` and register into `ServiceLocator`:
+  * `IAudioService`, `IPoolService`, `IPersistenceService`, `IScoreService`, `IVFXService`, `IPaletteService`, `IWaveService`, `ITimeService`.
+* **Lookup Rule:** Prefer `ServiceLocator.TryGet<T>(out var service)` whenever a service may be absent (e.g., isolated scenes/tests). `ServiceLocator.Get<T>()` **throws an exception** if the service is missing.
+  ```csharp
+  if (ServiceLocator.TryGet<IAudioService>(out var audio))
+  {
+      audio.PlaySFX(clip, transform.position, 1f);
+  }
+  ```
 
-**Enemy Agents** follow this structure:
-1. `EnemyMotor` handles movement via `KinematicMover`
-2. `EnemyController` manages health, stagger state, damage
-3. `EnemyAgent_*` (Chaser/Sentinel/Guardian/Sniper) contains AI logic + FSM states
+### 2. Event Channels (ScriptableObjects)
+* Prefer ScriptableObject Event Channels (`Assets/_Project/Core/Events/`, asset instances in `Assets/Data/Events/`) over static C# events.
+* Subscribe in `OnEnable()` and unsubscribe in `OnDisable()`.
 
-**FSM States** are in `Assets/Scripts/Enemy/States/{AgentType}/`:
-```csharp
-public class ChaserState_Chase : State {
-    public override void Enter() { }
-    public override void LogicUpdate() { }  // Called every Update
-    public override void PhysicsUpdate() { }  // Called every FixedUpdate
-    public override void Exit() { }
-}
-```
+### 3. Object Pooling (`IPoolService` + `IPoolable`)
+* Never `Destroy()` frequently spawned objects (projectiles, enemies, VFX, floating text). Use `IPoolService.Spawn(...)` / `IPoolService.Despawn(...)`.
+* `PoolService` guards against duplicate despawns (`_inPoolIds`) and cancels delayed despawns on scene clear.
+* Any pooled component holding mutable state or DOTween tweens **must** implement `IPoolable` (`OnSpawn()` / `OnDespawn()`):
+  * Reset runtime state in `OnSpawn()` (do **not** rely solely on `Start()` — pooled reuse skips `Start()`, and `OnSpawn()` runs before `Start()` on first spawn).
+  * Call `transform.DOKill()` / stop coroutines in `OnDespawn()`.
 
-### Physics System
+### 4. Combat, Damage & Feedback
+* Unified damage pipeline: `DamageReceiver` wraps `VitalityModule` + `StaggerModule` and implements `IDamageable`, `IAimTarget`, `IPoolable`, `ICombatTarget`.
+* `DamageReceiver` uses a `_deathDispatched` guard so `Kill(bool rewardPlayer)` and `HandleVitalityDeath()` dispatch death exactly once.
+* Projectiles (`Projectile.cs`) use `IMovementStrategy` (`Linear`, `Homing`, `SineWave`) and implement `IReflectable`.
+* Juice (SFX, VFX, camera shake, hitstop) is authored as `FeedbackConfigurationSO` + `FeedbackCommand` assets (`PlaySoundCommand`, `SpawnVFXCommand`, `CameraShakeCommand`, `TimeFreezeCommand`).
+* Route time scale and hitstop through `ITimeService` (not raw `Time.timeScale` mutations).
 
-Custom `KinematicMover` replaces Rigidbody for precise control:
-- Handles collision resolution, ground snapping, slope handling
-- Supports distance culling for performance (`useCulling`, `cullingDistance`)
-- Use `Move(velocity)` in Update, not FixedUpdate
+### 5. Enemy AI (`PluggableAIController` + Context Steering)
+* State machine: `PluggableAIController` (`IPoolable`) runs `AIState` assets composed of `AIAction` and `AIDecision` ScriptableObjects.
+* Steering: `ContextSolver` combines 8-direction interest/danger maps from `Detector` and `SteeringBehavior` assets.
+* Movement: custom capsule-sweep `KinematicMover` (`Assets/_Project/Core/Physics/KinematicMover.cs`).
 
-### Player Systems
+### 6. Adaptive Audio
+* `AudioService` + `MusicManager` manage pooled SFX (using `WaitForSecondsRealtime`) and 4-stem adaptive music driven by `MusicProfileSO` (`DynamicMusicProfileSO`, `StaticMusicProfileSO`).
+* Use zero-allocation `FillLayerVolumes(intensity, buffer)` in per-frame updates.
 
-- **Input**: Uses Unity Input System (`GameControls` generated class)
-- **Resources**: `PlayerEnergy` (Focus meter decays during combat), `PlayerHealth` (Grit + Hull)
-- **Combat**: `PlayerAttack` (beam weapon), `PlayerGun` (projectile), `PlayerDodge`, `PlayerExecution`
+### 7. Modular Environment
+* Discrete **5×5m grid**: `Zone`, `TileInfo`, `TileSocket` (`Assets/_Project/Gameplay/Environment/`).
+* Modular prefabs live in `Assets/Prefabs/Environment/Tiles/Modular/` and `Assets/Prefabs/Environment/Modules/`.
 
-## Key Files
-- [GameEvents.cs](Assets/Scripts/Core/GameEvents.cs) - All game-wide events
-- [Interfaces.cs](Assets/Scripts/Core/Interfaces.cs) - `IDamageable`, `IPoolable`, `IReflectable`, `IWeapon`
-- [PoolManager.cs](Assets/Scripts/Managers/PoolManager.cs) - Object pooling singleton
-- [WaveDirector.cs](Assets/Scripts/Managers/WaveDirector.cs) - Wave spawning and progression
-- [EnemyController.cs](Assets/Scripts/Enemy/EnemyController.cs) - Enemy damage/stagger logic
+---
 
-## Conventions
+## Coding Conventions
+* **Layers/Tags/Masks:** Always use `GameConstants` (`TAG_PLAYER`, `MASK_WALLS`, etc.), never magic strings.
+* **Visuals:** Use `MaterialPropertyBlock` (never `renderer.material` which creates material instances).
+* **Hot Paths:** Use `Physics.*NonAlloc` and pre-allocated buffers in `Update` / loops.
+* **Logging:** Use `GameLogger.Log(LogChannel.X, ...)` over raw `Debug.Log`.
+* **New Scripts:** Place runtime scripts under `Assets/_Project/`, Editor scripts under an `Editor/` folder with an Editor `.asmdef`, and tests under `Assets/_Project/Tests/{EditMode,PlayMode}/`.
 
-- Layers/tags defined in `GameConstants` - use these instead of magic strings
-- Use `MaterialPropertyBlock` for color changes (avoid material instancing)
-- DOTween for visual feedback - always `DOKill()` tweens in `OnDespawn()`
-- Comments with `FIX-###` mark critical bug fixes - don't remove without understanding context
+---
 
-## Testing
-Manual test checklist in [Tests/Tests.md](Tests/Tests.md). Use `DebugController` in `Scene_Gym` for spawning test enemies.
+## Unity CLI Verification (Windows PowerShell 5.1)
+* **Important:** Only run Unity CLI `-batchmode` when the Unity Editor UI is **closed** (otherwise the project lock blocks it). Check first:
+  ```powershell
+  Get-Process Unity -ErrorAction SilentlyContinue
+  ```
+* Headless compile check (use `[System.Diagnostics.Process]::Start` so PowerShell waits reliably on `Unity.exe` and captures its exit code):
+  ```powershell
+  $logFile = "$env:TEMP\dtt_unity_compile.log"
+  if (Test-Path $logFile) { Remove-Item $logFile -Force }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = 'C:\Program Files\Unity\Hub\Editor\2022.3.62f3\Editor\Unity.exe'
+  $psi.Arguments = "-batchmode -nographics -quit -projectPath `"$PWD`" -logFile `"$logFile`""
+  $psi.UseShellExecute = $false
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $p.WaitForExit()
+  Write-Output "ExitCode: $($p.ExitCode)"
+  Select-String -Path $logFile -Pattern 'error CS|Compilation failed|Scripts have compiler errors'
+  ```
+* Shell note: Windows PowerShell 5.1 does not support `&&` / `||` — chain with `;` and check `$LASTEXITCODE`. Quote paths containing `[` or `]` (e.g. `'[SYSTEM].prefab'`) or pass `git --literal-pathspecs`.

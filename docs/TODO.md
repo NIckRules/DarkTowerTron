@@ -1,0 +1,66 @@
+# DarkTowerTron — Roadmap & TODO
+
+Single source of truth for active phases, deferred polish, and architectural debt.
+
+---
+
+## Phase 1 — Stabilize & Clean the Core
+- [x] Stabilize Git repository (`.gitattributes`, Git LFS for binary media, ignore `docs/export/`, clean `main`).
+- [x] Fix core runtime bugs (`DamageReceiver` double-death, `PoolService` duplicate-despawn guard, `WaveService` essential double-count & per-instance tracking, `TimeService` registration & hitstop safety, `PlayerStats`/`PlayerDodge` duration vs cooldown, `PluggableAIController` `IPoolable` reset, `GameSession` startup music & input disposal, `AudioService` zero-alloc/realtime/null-camera fixes, `PaletteService` re-enable registration, `KinematicMover` cached buffer).
+- [x] Fix playtest bugs (`UIManager`/`UIView`/`ResultScreen` Game Over flow, `EnemyVisuals` black-on-spawn for pooled enemies).
+- [x] Add `.asmdef` boundaries (`DarkTowerTron.Runtime`, `DarkTowerTron.Input`, `DOTween.Modules`, 3 Editor assemblies, EditMode & PlayMode test assemblies).
+- [x] Archive superseded prototype docs into `Assets/Doc/Archive/` and update `.github/copilot-instructions.md` + `Assets/Doc/LLM/coding_standards.md`.
+- [x] Verify Unity Editor recompiles cleanly with the new `.asmdef` files and commit generated `.meta` files.
+
+---
+
+## Phase 2 — Unity CLI + Automated Test Foundation
+- [ ] Create local PowerShell test runner script (`scripts/run-unity-tests.ps1`) wrapping `Unity.exe -batchmode -runTests` for EditMode and PlayMode.
+- [ ] Add **EditMode** validators:
+  - Missing script / broken prefab reference checks.
+  - `WaveDefinitionSO` validation (non-null prefabs, `DamageReceiver` present, valid counts/rates).
+  - `Zone` / `TileInfo` / `TileSocket` grid snap & boundary checks.
+- [ ] Add **PlayMode** core tests:
+  - `DamageReceiver` single-death dispatch (`Kill(true)`, `Kill(false)`, natural HP depletion).
+  - `PoolService` duplicate-despawn guard & clean reuse.
+  - `WaveService` Elimination & Reinforcement completion (zero deadlock).
+  - `PluggableAIController` state reset across pooled spawn/despawn cycles.
+  - `TimeService` registration, hitstop save/restore, and `SetTimeScale` cancellation.
+
+---
+
+## Phase 3 — `IPlayerInput`, Telemetry & Stress Bots
+- [ ] Extract `IPlayerInput` interface so `HumanInputSource` and `BotInputSource` plug identically into `PlayerController`.
+- [ ] Implement shared per-run JSONL `RunTelemetryLogger` (`controllerType`, commit, seed, TTFD, TTCW, SWR, Focus/Overdrive economy, Grit healed/lost, spatial heatmap).
+- [ ] Add test-time `SimulationMonitor` watchdogs (stuck detection, OOB/NaN, infinite-wave timeout, pool leak/duplicate checks, error/exception auto-fail).
+- [ ] Add event-triggered camera snapshot capture (`RenderTexture` → PNG) for visual layout/UI/clipping review.
+- [ ] Build bot suites using existing `ContextSolver` / `PluggableAI` building blocks:
+  - Traversal & wall-hugger bot (corner traps, void safety, exit reachability).
+  - Arena combat personas (Kiter, Stagger-Hunter, Chaos Fuzzer).
+  - Architect boss pattern-probe bot (phase transitions, dodgeability verification).
+- [ ] Calibrate mid-skill bot reaction delay & aim noise against 3–5 human baseline runs.
+
+---
+
+## Phase 4 — Co-Design Pipelines (Maps & Blender CLI)
+- [ ] Design readable JSON/ASCII `ZoneBlueprint` schema for co-designing modular 5×5m rooms in chat.
+- [ ] Build `ZoneBuilder` Editor/CLI generator that instantiates `Tile_*_5x5` prefabs, fills `TileSocket` walls, wires `ArenaController` + `ArenaGate`s, and exports a top-down preview PNG.
+- [ ] Establish Blender headless Python CLI draft `.fbx` workflow aligned with 5×5m snap conventions and `PaletteService` material slots.
+
+---
+
+## Polish & Audio Backlog
+- [ ] **Room 2 music transition delay/cut:** Switch music `.wav` stems to Vorbis + Streaming / Preload Audio Data, schedule stems together via `PlayScheduled(AudioSettings.dspTime + 0.05)`, and add A/B dual-deck 4-stem crossfade in `MusicManager`.
+- [ ] Wire `UIView` components explicitly on `GameOverPanel`, `VictoryPanel`, `PausePanel`, `TutorialPanel`, and `HUD_Group` inside `UI_Overlay_HUD.prefab` / `[SYSTEM].prefab` (keeping `UIManager` runtime auto-resolution strictly as fallback).
+- [ ] Update stale `m_TargetAssemblyTypeName` strings in `UI_Overlay_HUD.prefab` (`DarkTowerTron.Managers.GameSession` → `DarkTowerTron.Systems.GameModes.GameSession`).
+- [ ] Prune legacy remote branches on GitHub (`origin/feature/modular-level-design`, `origin/origin/feature/service-locator`).
+
+---
+
+## Architectural Debt (Deferred)
+- [ ] Split `DarkTowerTron.Runtime` into `Core` / `Systems` / `Gameplay` assemblies once cross-layer dependencies are decoupled (`Core -> Systems/Gameplay`: `BootLoader`, `TimeFreezeCommand`, `GateDebugger`, `CameraShakeCommand`; `Systems <-> Gameplay`: service interfaces vs `GameModes`/`WaveService`).
+- [ ] Remove legacy unused `EnemyBaseAI.cs`.
+- [ ] Rename `Assets/_Project/Core/Utiities` → `Utilities` (with `.meta` preserved).
+- [ ] Replace remaining static `Instance` singletons (`PlayerController`, `CameraRig`, `CameraShaker`).
+- [ ] Stop `PaletteService` (`[ExecuteAlways]`) from dirtying `.mat` assets on disk in Edit Mode.
+- [ ] Evaluate GitHub Actions CI (`game-ci` or lightweight lint/doc checks) once local Phase 2 test suite is green.
