@@ -1,5 +1,6 @@
 using UnityEngine;
 using DarkTowerTron.Core;
+using DarkTowerTron.Core.Input;
 // using DarkTowerTron.Systems; // Removed unused namespace
 
 namespace DarkTowerTron.Gameplay.Player
@@ -12,8 +13,9 @@ namespace DarkTowerTron.Gameplay.Player
     public class PlayerController : MonoBehaviour
     {
         public static PlayerController Instance { get; private set; }
+        public IPlayerInput ActiveInput => _input;
 
-        private PlayerInputHandler _input;
+        private IPlayerInput _input;
         private PlayerMotor _movement;
         private PlayerDodge _dodge;
         private PlayerExecution _execution;
@@ -30,23 +32,60 @@ namespace DarkTowerTron.Gameplay.Player
 
             Instance = this;
 
-            _input = GetComponent<PlayerInputHandler>();
+            _input = ResolveInitialInput();
             _movement = GetComponent<PlayerMotor>();
             _dodge = GetComponent<PlayerDodge>();
             _execution = GetComponent<PlayerExecution>();
             _weapons = GetComponent<PlayerWeaponController>();
             _scanner = GetComponent<TargetScanner>();
 
-            _input.OnDash += PerformDodge;
-            _input.OnGloryKill += PerformGloryKill;
+            if (_input != null)
+            {
+                _input.OnDash += PerformDodge;
+                _input.OnGloryKill += PerformGloryKill;
+            }
 
             // REMOVED: GameServices.RegisterPlayer(this); 
             // The static Instance above handles access now.
         }
 
+        private IPlayerInput ResolveInitialInput()
+        {
+            var inputs = GetComponents<IPlayerInput>();
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                if (!(inputs[i] is PlayerInputHandler))
+                {
+                    return inputs[i];
+                }
+            }
+            return GetComponent<PlayerInputHandler>();
+        }
+
+        public void SetInputSource(IPlayerInput newInput)
+        {
+            if (_input != null)
+            {
+                _input.OnDash -= PerformDodge;
+                _input.OnGloryKill -= PerformGloryKill;
+                if (_input is PlayerInputHandler humanHandler && !(newInput is PlayerInputHandler))
+                {
+                    humanHandler.enabled = false;
+                }
+            }
+
+            _input = newInput;
+
+            if (_input != null)
+            {
+                _input.OnDash += PerformDodge;
+                _input.OnGloryKill += PerformGloryKill;
+            }
+        }
+
         private void OnDestroy()
         {
-            if (_input)
+            if (_input != null)
             {
                 _input.OnDash -= PerformDodge;
                 _input.OnGloryKill -= PerformGloryKill;
@@ -60,6 +99,8 @@ namespace DarkTowerTron.Gameplay.Player
 
         private void Update()
         {
+            if (_input == null) return;
+
             Vector3 moveDir = new Vector3(_input.MoveInput.x, 0, _input.MoveInput.y).normalized;
             _movement.SetMoveInput(moveDir);
 
@@ -85,7 +126,7 @@ namespace DarkTowerTron.Gameplay.Player
 
         public void ToggleInput(bool state)
         {
-            if (_input) _input.ToggleInput(state);
+            if (_input != null) _input.ToggleInput(state);
             if (!state)
             {
                 _movement.SetMoveInput(Vector3.zero);

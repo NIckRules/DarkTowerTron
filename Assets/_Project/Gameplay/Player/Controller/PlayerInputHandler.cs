@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace DarkTowerTron.Gameplay.Player
 {
-    public class PlayerInputHandler : MonoBehaviour
+    public class PlayerInputHandler : MonoBehaviour, IPlayerInput
     {
         [Header("Input Assets")]
         [SerializeField] private InputActionReference _moveAction;
@@ -23,6 +23,7 @@ namespace DarkTowerTron.Gameplay.Player
         public float bufferTime = 0.15f;
 
         // --- PUBLIC DATA ---
+        public string ControllerId => "Human";
         public Vector2 MoveInput { get; private set; }
         public Vector3 LookDirection { get; private set; } 
         public bool FirePrimary { get; private set; }   
@@ -39,6 +40,17 @@ namespace DarkTowerTron.Gameplay.Player
 
         private void Awake()
         {
+            // Yield quietly if another IPlayerInput (e.g. BotInputSource) is attached on this GameObject
+            var inputs = GetComponents<IPlayerInput>();
+            for (int i = 0; i < inputs.Length; i++)
+            {
+                if (!ReferenceEquals(inputs[i], this))
+                {
+                    enabled = false;
+                    return;
+                }
+            }
+
             // 1. Dependency Validation
             if (!AreInputsBound())
             {
@@ -111,6 +123,8 @@ namespace DarkTowerTron.Gameplay.Player
             }
 
             Vector2 mousePos = _aimMouseAction.action.ReadValue<Vector2>();
+            if (_cam == null) _cam = Camera.main;
+            if (_cam == null) return;
             Ray ray = _cam.ScreenPointToRay(mousePos);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
 

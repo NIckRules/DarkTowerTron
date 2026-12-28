@@ -1,0 +1,386 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using DarkTowerTron.Core;
+using DarkTowerTron.Core.Input;
+using DarkTowerTron.Gameplay.Combat;
+
+namespace DarkTowerTron.Gameplay.Player.Bot
+{
+    public class BotInputSource : MonoBehaviour, IPlayerInput
+    {
+        public BotPersonaConfig config = new BotPersonaConfig();
+        public List<Vector3> waypoints = new List<Vector3>();
+
+        public string ControllerId => $"Bot_{config.persona}";
+        public Vector2 MoveInput { get; private set; }
+        public Vector3 LookDirection { get; private set; } = Vector3.forward;
+        public bool FirePrimary { get; private set; }
+        public bool FireSecondary { get; private set; }
+
+        public event Action OnDash;
+        public event Action OnGloryKill;
+
+        public bool HasCompletedWaypoints { get; private set; }
+        public int CurrentWaypointIndex { get; private set; }
+
+        private System.Random _rng;
+        private bool _inputEnabled = true;
+
+        private float _reactionTimer;
+        private float _dashCooldownTimer;
+        private float _chaosChangeTimer;
+        private Vector3 _chaosDir = Vector3.forward;
+        private ICombatTarget _cachedTarget;
+        private bool _cachedProjectileThreat;
+        private float _strafeSign = 1f;
+
+        private readonly Collider[] _enemyBuffer = new Collider[32];
+        private readonly Collider[] _projectileBuffer = new Collider[32];
+
+        private void Awake()
+        {
+            EnsureRng();
+        }
+
+        public void Configure(BotPersonaConfig newConfig, List<Vector3> route = null)
+        {
+            config = newConfig ?? new BotPersonaConfig();
+            _rng = new System.Random(config.seed);
+
+            if (route != null)
+            {
+                waypoints = new List<Vector3>(route);
+            }
+
+            CurrentWaypointIndex = 0;
+            HasCompletedWaypoints = false;
+            _reactionTimer = 0f;
+            _dashCooldownTimer = 0f;
+            _chaosChangeTimer = 0f;
+            _cachedTarget = null;
+            _cachedProjectileThreat = false;
+            _strafeSign = (_rng.NextDouble() < 0.5) ? 1f : -1f;
+        }
+
+        public void ToggleInput(bool state)
+        {
+            _inputEnabled = state;
+            if (!state)
+            {
+                ClearOutputs();
+            }
+        }
+
+        private void ClearOutputs()
+        {
+            MoveInput = Vector2.zero;
+            FirePrimary = false;
+            FireSecondary = false;
+        }
+
+        private void EnsureRng()
+        {
+            if (_rng == null)
+            {
+                _rng = new System.Random(config != null ? config.seed : 1337);
+            }
+        }
+
+        private void Update()
+        {
+            if (!_inputEnabled)
+            {
+                ClearOutputs();
+                return;
+            }
+
+            EnsureRng();
+
+            float dt = Time.deltaTime;
+            if (_dashCooldownTimer > 0f) _dashCooldownTimer -= dt;
+
+            // Human-like reaction cadence for perception updates
+            _reactionTimer -= dt;
+            if (_reactionTimer <= 0f)
+            {
+                _reactionTimer = Mathf.Max(0.02f, config.reactionDelaySeconds);
+                RefreshPerception();
+            }
+
+            switch (config.persona)
+            {
+                case BotPersona.Traversal:
+                    RunTraversal();
+                    break;
+                case BotPersona.Kiter:
+                    RunKiter();
+                    break;
+                case BotPersona.StaggerHunter:
+                    RunStaggerHunter();
+                    break;
+                case BotPersona.ChaosFuzzer:
+                    RunChaosFuzzer(dt);
+                    break;
+            }
+        }
+
+        private void RefreshPerception()
+        {
+            Vector3 origin = transform.position;
+            int enemyMask = GameConstants.LAYER_ENEMY >= 0 ? (1 << GameConstants.LAYER_ENEMY) : 0;
+            ICombatTarget bestTarget = null;
+            float bestScore = float.MaxValue;
+
+            if (enemyMask != 0)
+            {
+                int count = UnityEngine.Physics.OverlapSphereNonAlloc(origin, config.scanRadius, _enemyBuffer, enemyMask);
+                for (int i = 0; i < count; i++)
+                {
+                    var col = _enemyBuffer[i];
+                    if (col == null) continue;
+
+                    var target = col.GetComponentInParent<ICombatTarget>();
+                    if (IsTargetDead(target)) continue;
+
+                    float dist = Vector3.Distance(origin, target.transform.position);
+                    // StaggerHunter strongly prefers staggered targets
+                    float score = (config.persona == BotPersona.StaggerHunter && target.IsStaggered)
+                        ? dist * 0.1f
+                        : dist;
+
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        bestTarget = target;
+                    }
+                }
+            }
+            _cachedTarget = bestTarget;
+
+            _cachedProjectileThreat = false;
+            int projMask = GameConstants.LAYER_PROJECTILE >= 0 ? (1 << GameConstants.LAYER_PROJECTILE) : 0;
+            if (projMask != 0 && config.enableDash)
+            {
+                int pCount = UnityEngine.Physics.OverlapSphereNonAlloc(origin, config.dodgeThreatRadius, _projectileBuffer, projMask);
+                for (int i = 0; i < pCount; i++)
+                {
+                    var col = _projectileBuffer[i];
+                    if (col == null) continue;
+
+                    var proj = col.GetComponent<Projectile>();
+                    if (proj != null && proj.isHostile)
+                    {
+                        _cachedProjectileThreat = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void RunTraversal()
+        {
+            FirePrimary = false;
+            FireSecondary = false;
+
+            if (waypoints == null || waypoints.Count == 0)
+            {
+                HasCompletedWaypoints = true;
+                MoveInput = Vector2.zero;
+                return;
+            }
+
+            if (HasCompletedWaypoints)
+            {
+                MoveInput = Vector2.zero;
+                return;
+            }
+
+            Vector3 target = waypoints[CurrentWaypointIndex];
+            Vector3 toTarget = target - transform.position;
+            toTarget.y = 0f;
+
+            if (toTarget.magnitude <= config.waypointArrivalRadius)
+            {
+                CurrentWaypointIndex++;
+                if (CurrentWaypointIndex >= waypoints.Count)
+                {
+                    HasCompletedWaypoints = true;
+                    MoveInput = Vector2.zero;
+                    return;
+                }
+
+                target = waypoints[CurrentWaypointIndex];
+                toTarget = target - transform.position;
+                toTarget.y = 0f;
+            }
+
+            Vector3 desiredDir = toTarget.sqrMagnitude > 0.001f ? toTarget.normalized : transform.forward;
+            Vector3 steeredDir = ApplyObstacleAvoidance(desiredDir, 3.0f);
+
+            LookDirection = steeredDir;
+            MoveInput = new Vector2(steeredDir.x, steeredDir.z);
+        }
+
+        private void RunKiter()
+        {
+            if (IsTargetDead(_cachedTarget))
+            {
+                FirePrimary = false;
+                FireSecondary = false;
+                MoveInput = Vector2.zero;
+                return;
+            }
+
+            Vector3 toTarget = _cachedTarget.transform.position - transform.position;
+            toTarget.y = 0f;
+            float dist = toTarget.magnitude;
+            Vector3 dir = dist > 0.001f ? toTarget / dist : transform.forward;
+
+            LookDirection = ApplyAimNoise(dir);
+
+            Vector3 strafe = new Vector3(-dir.z, 0f, dir.x) * _strafeSign;
+            Vector3 desiredMove;
+            if (dist < config.preferredCombatRange * 0.75f)
+            {
+                desiredMove = (-dir + strafe * 0.6f).normalized;
+            }
+            else if (dist > config.preferredCombatRange * 1.25f)
+            {
+                desiredMove = (dir + strafe * 0.4f).normalized;
+            }
+            else
+            {
+                desiredMove = strafe;
+            }
+
+            Vector3 steered = ApplyObstacleAvoidance(desiredMove, 2.5f);
+            MoveInput = new Vector2(steered.x, steered.z);
+
+            FireSecondary = true;
+            FirePrimary = dist <= 4.5f;
+
+            TryDefensiveDash();
+        }
+
+        private void RunStaggerHunter()
+        {
+            if (IsTargetDead(_cachedTarget))
+            {
+                FirePrimary = false;
+                FireSecondary = false;
+                MoveInput = Vector2.zero;
+                return;
+            }
+
+            Vector3 toTarget = _cachedTarget.transform.position - transform.position;
+            toTarget.y = 0f;
+            float dist = toTarget.magnitude;
+            Vector3 dir = dist > 0.001f ? toTarget / dist : transform.forward;
+
+            LookDirection = ApplyAimNoise(dir);
+
+            if (_cachedTarget.IsStaggered)
+            {
+                Vector3 steered = ApplyObstacleAvoidance(dir, 2.0f);
+                MoveInput = new Vector2(steered.x, steered.z);
+                FireSecondary = false;
+                FirePrimary = dist <= 3.5f;
+
+                if (dist <= 6f)
+                {
+                    OnGloryKill?.Invoke();
+                }
+            }
+            else
+            {
+                Vector3 strafe = new Vector3(-dir.z, 0f, dir.x) * _strafeSign;
+                Vector3 desired = dist > config.preferredCombatRange ? (dir + strafe * 0.3f).normalized : (dir * 0.5f + strafe * 0.85f).normalized;
+                Vector3 steered = ApplyObstacleAvoidance(desired, 2.5f);
+                MoveInput = new Vector2(steered.x, steered.z);
+                FireSecondary = true;
+                FirePrimary = dist <= 3.0f;
+            }
+
+            TryDefensiveDash();
+        }
+
+        private void RunChaosFuzzer(float dt)
+        {
+            _chaosChangeTimer -= dt;
+            if (_chaosChangeTimer <= 0f)
+            {
+                _chaosChangeTimer = 0.25f + (float)_rng.NextDouble() * 0.35f;
+                float angle = (float)_rng.NextDouble() * 360f;
+                _chaosDir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+
+                if (config.enableDash && _rng.NextDouble() < 0.35 && _dashCooldownTimer <= 0f)
+                {
+                    _dashCooldownTimer = 0.6f;
+                    OnDash?.Invoke();
+                }
+            }
+
+            Vector3 steered = ApplyObstacleAvoidance(_chaosDir, 2.0f);
+            MoveInput = new Vector2(steered.x, steered.z);
+            LookDirection = ApplyAimNoise(steered);
+            FireSecondary = (_rng.NextDouble() < 0.7);
+            FirePrimary = (_rng.NextDouble() < 0.4);
+        }
+
+        private void TryDefensiveDash()
+        {
+            if (config.enableDash && _cachedProjectileThreat && _dashCooldownTimer <= 0f)
+            {
+                _dashCooldownTimer = 0.75f;
+                _cachedProjectileThreat = false;
+                OnDash?.Invoke();
+            }
+        }
+
+        private Vector3 ApplyAimNoise(Vector3 dir)
+        {
+            if (config.aimNoiseDegrees <= 0f) return dir;
+            float yaw = (float)(_rng.NextDouble() * 2.0 - 1.0) * config.aimNoiseDegrees;
+            return (Quaternion.Euler(0f, yaw, 0f) * dir).normalized;
+        }
+
+        private static bool IsTargetDead(ICombatTarget target)
+        {
+            if (target == null || target.transform == null) return true;
+            if (!target.transform.gameObject.activeInHierarchy) return true;
+            if (target is IDamageable dmg) return dmg.IsDead;
+            var damageable = target.transform.GetComponent<IDamageable>();
+            return damageable != null && damageable.IsDead;
+        }
+
+        private Vector3 ApplyObstacleAvoidance(Vector3 desiredDir, float probeDistance)
+        {
+            Vector3 origin = transform.position + Vector3.up * 0.8f;
+            int wallMask = GameConstants.MASK_WALLS;
+
+            bool centerBlocked = UnityEngine.Physics.Raycast(origin, desiredDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
+            if (!centerBlocked) return desiredDir;
+
+            Vector3 leftDir = Quaternion.Euler(0f, -45f, 0f) * desiredDir;
+            Vector3 rightDir = Quaternion.Euler(0f, 45f, 0f) * desiredDir;
+            Vector3 hardLeftDir = Quaternion.Euler(0f, -85f, 0f) * desiredDir;
+            Vector3 hardRightDir = Quaternion.Euler(0f, 85f, 0f) * desiredDir;
+
+            bool leftClear = !UnityEngine.Physics.Raycast(origin, leftDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
+            bool rightClear = !UnityEngine.Physics.Raycast(origin, rightDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
+
+            if (leftClear && !rightClear) return leftDir.normalized;
+            if (rightClear && !leftClear) return rightDir.normalized;
+            if (leftClear && rightClear) return (_strafeSign > 0f ? rightDir : leftDir).normalized;
+
+            bool hardLeftClear = !UnityEngine.Physics.Raycast(origin, hardLeftDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
+            bool hardRightClear = !UnityEngine.Physics.Raycast(origin, hardRightDir, probeDistance, wallMask, QueryTriggerInteraction.Ignore);
+
+            if (hardLeftClear && !hardRightClear) return hardLeftDir.normalized;
+            if (hardRightClear && !hardLeftClear) return hardRightDir.normalized;
+
+            return (_strafeSign > 0f ? hardRightDir : hardLeftDir).normalized;
+        }
+    }
+}

@@ -73,6 +73,8 @@ namespace DarkTowerTron.Gameplay.Player
         }
 
         // --- PUBLIC API ---
+        public float CurrentFocus => _currentFocus;
+        public float MaxFocus => _stats != null ? _stats.MaxFocus : 100f;
         public bool HasFocus(float amount) => _currentFocus >= amount;
 
         public bool SpendFocus(float amount)

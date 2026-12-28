@@ -30,14 +30,12 @@ Single source of truth for active phases, deferred polish, and architectural deb
 ---
 
 ## Phase 3 — `IPlayerInput`, Telemetry & Stress Bots
-- [ ] Extract `IPlayerInput` interface so `HumanInputSource` and `BotInputSource` plug identically into `PlayerController`.
-- [ ] Implement shared per-run JSONL `RunTelemetryLogger` (`controllerType`, commit, seed, TTFD, TTCW, SWR, Focus/Overdrive economy, Grit healed/lost, spatial heatmap).
-- [ ] Add test-time `SimulationMonitor` watchdogs (stuck detection, OOB/NaN, infinite-wave timeout, pool leak/duplicate checks, error/exception auto-fail).
-- [ ] Add event-triggered camera snapshot capture (`RenderTexture` → PNG) for visual layout/UI/clipping review.
-- [ ] Build bot suites using existing `ContextSolver` / `PluggableAI` building blocks:
-  - Traversal & wall-hugger bot (corner traps, void safety, exit reachability).
-  - Arena combat personas (Kiter, Stagger-Hunter, Chaos Fuzzer).
-  - Architect boss pattern-probe bot (phase transitions, dodgeability verification).
+- [x] Extract `IPlayerInput` interface so `HumanInputSource` (`PlayerInputHandler`) and `BotInputSource` plug identically into `PlayerController`.
+- [x] Implement shared per-run JSONL `RunTelemetryLogger` (`controllerId`, scene, seed, TTFD, staggerKillRatio, Focus/Overdrive economy, Grit/Hull samples, distanceTraveled, stuckSeconds).
+- [x] Add test-time `SimulationMonitor` watchdogs (stuck detection, OOB/NaN/VoidFall, error/exception auto-fail).
+- [x] Add event-triggered camera snapshot capture (`RenderTexture` → PNG, safely skipped under `-nographics`).
+- [x] Build initial bot personas (`BotInputSource` + `BotPersonaConfig`): Traversal (obstacle avoidance), Kiter, Stagger-Hunter, and Chaos Fuzzer.
+- [ ] Add Architect boss pattern-probe bot (phase transitions, dodgeability verification).
 - [ ] Calibrate mid-skill bot reaction delay & aim noise against 3–5 human baseline runs.
 
 ---

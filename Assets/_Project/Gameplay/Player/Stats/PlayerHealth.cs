@@ -39,6 +39,9 @@ namespace DarkTowerTron.Gameplay.Player
 
         // INTERFACE IMPLEMENTATION (Fix for CS0535)
         public bool IsDead => _isDead;
+        public int CurrentGrit => _currentGrit;
+        public int MaxGrit => _stats != null ? _stats.MaxGrit : 2;
+        public bool HasHull => _hasHull;
 
         private PlayerMotor _movement;
         private PlayerDodge _dodge;
