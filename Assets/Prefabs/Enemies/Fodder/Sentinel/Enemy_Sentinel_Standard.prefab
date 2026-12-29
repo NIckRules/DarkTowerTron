@@ -306,7 +306,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _enemyKilledEvent: {fileID: 11400000, guid: 424885e98a1badb49b0880fe04ceb33f, type: 2}
   _damageEvent: {fileID: 11400000, guid: 62100c1f9efa3034d86dce2d21dbf5f9, type: 2}
-  _popupEvent: {fileID: 0}
+  _popupEvent: {fileID: 11400000, guid: 3269e0f0504d9d148a23af0528eb29c0, type: 2}
   staggerClip: {fileID: 8300000, guid: 8825eac8c60f4bf439a3043099071044, type: 3}
 --- !u!114 &4659929432609333112
 MonoBehaviour:
@@ -323,7 +323,7 @@ MonoBehaviour:
   currentTarget: {fileID: 0}
   targets: []
   obstacles: []
-  ownerCollider: {fileID: 0}
+  ownerCollider: {fileID: 4375997593325643076}
 --- !u!114 &500795426752070036
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -353,10 +353,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f13137f182b75c41899ad3069ef5741, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  detectionRadius: 2
+  detectionRadius: 3.5
   obstacleMask:
     serializedVersion: 2
-    m_Bits: 2048
+    m_Bits: 2049
   showGizmos: 1
 --- !u!114 &8878435702132643533
 MonoBehaviour:

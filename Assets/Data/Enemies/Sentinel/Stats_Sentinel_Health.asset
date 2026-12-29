@@ -23,8 +23,8 @@ MonoBehaviour:
   acceleration: 20
   rideHeight: 1.1
   verticalSmoothTime: 0.5
-  separationRadius: 5
-  separationForce: 7
+  separationRadius: 2.8
+  separationForce: 4
   maxHealth: 3
   maxStagger: 9
   staggerDecay: 0.5

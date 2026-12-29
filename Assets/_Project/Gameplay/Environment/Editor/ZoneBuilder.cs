@@ -264,7 +264,7 @@ namespace DarkTowerTron.Gameplay.Editor
                                     spawnIdx++;
                                     var spGo = new GameObject($"SpawnPoint_{spawnIdx:00}");
                                     spGo.transform.SetParent(root.transform, false);
-                                    spGo.transform.localPosition = localPos + new Vector3(0f, 0.1f, 0f);
+                                    spGo.transform.localPosition = localPos + new Vector3(0f, 1.0f, 0f);
                                     spawnPoints.Add(spGo.transform);
                                     break;
                                 }

@@ -231,6 +231,13 @@ namespace DarkTowerTron.Systems.Waves
             if (_pool != null) instance = _pool.Spawn(prefab, pos, rot);
             else instance = Instantiate(prefab, pos, rot);
 
+            // Enemies spawned in wave arenas should always stay aware of the player regardless of room size.
+            var detectors = instance.GetComponentsInChildren<DarkTowerTron.Gameplay.AI.TargetDetector>(true);
+            for (int i = 0; i < detectors.Length; i++)
+            {
+                detectors[i].SetArenaAwareness(true);
+            }
+
             var receiver = instance.GetComponent<DamageReceiver>();
             if (receiver == null)
             {

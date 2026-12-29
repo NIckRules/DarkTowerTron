@@ -123,7 +123,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _enemyKilledEvent: {fileID: 11400000, guid: 424885e98a1badb49b0880fe04ceb33f, type: 2}
   _damageEvent: {fileID: 11400000, guid: 62100c1f9efa3034d86dce2d21dbf5f9, type: 2}
-  _popupEvent: {fileID: 0}
+  _popupEvent: {fileID: 11400000, guid: 3269e0f0504d9d148a23af0528eb29c0, type: 2}
   staggerClip: {fileID: 8300000, guid: 8825eac8c60f4bf439a3043099071044, type: 3}
 --- !u!114 &9104580854497166427
 MonoBehaviour:
@@ -156,6 +156,7 @@ MonoBehaviour:
   behaviors: []
   detectors:
   - {fileID: 413201274170582421}
+  - {fileID: 3248032234245101314}
   showGizmos: 1
 --- !u!114 &413201274170582421
 MonoBehaviour:
@@ -589,7 +590,7 @@ MonoBehaviour:
   shieldRenderer: {fileID: 3108040752348881355}
   coldColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   hotColor: {r: 1, g: 0.2, b: 0, a: 1}
-  _popupEvent: {fileID: 0}
+  _popupEvent: {fileID: 11400000, guid: 3269e0f0504d9d148a23af0528eb29c0, type: 2}
   breakClip: {fileID: 0}
 --- !u!65 &5476268891801099821
 BoxCollider:

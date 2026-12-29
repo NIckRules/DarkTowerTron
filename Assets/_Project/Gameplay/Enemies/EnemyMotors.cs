@@ -56,6 +56,11 @@ namespace DarkTowerTron.Gameplay.Enemies
             if (allyLayer == 0) allyLayer = 1 << GameConstants.LAYER_ENEMY;
         }
 
+        private void Start()
+        {
+            SnapToRideHeight();
+        }
+
         // --- IPoolable Implementation ---
 
         public void OnSpawn()
@@ -66,6 +71,23 @@ namespace DarkTowerTron.Gameplay.Enemies
 
             // Forward the spawn event to the physics engine if it supports it
             if (_physicsMover is IPoolable p) p.OnSpawn();
+
+            SnapToRideHeight();
+        }
+
+        public void SnapToRideHeight()
+        {
+            if (stats == null || stats.rideHeight <= 0f) return;
+
+            Vector3 rayOrigin = transform.position + Vector3.up * 2.0f;
+            if (UnityEngine.Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 20f, GameConstants.MASK_PHYSICS_OBSTACLES))
+            {
+                Vector3 targetPos = new Vector3(transform.position.x, hit.point.y + stats.rideHeight, transform.position.z);
+                if (_physicsMover != null)
+                    _physicsMover.Teleport(targetPos);
+                else
+                    transform.position = targetPos;
+            }
         }
 
         public void OnDespawn()

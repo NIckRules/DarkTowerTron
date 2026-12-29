@@ -207,8 +207,8 @@ namespace DarkTowerTron.Gameplay.Enemies
             if (_staggerColor.a <= 0.01f) _staggerColor = Color.yellow;
 
             KillTween();
-            // Apply stagger color immediately on frame 0 so the flash is unmistakable even on fast kills
-            SetAllColors(_staggerColor);
+            // Apply stagger color immediately on frame 0 with HDR emission so flat Orbiters glow unmistakably
+            SetAllColors(_staggerColor, emissionBoost: 1.6f);
 
             float lerpVal = 0f;
             _flashTween = DOTween.To(() => lerpVal, x => lerpVal = x, 1f, profile.staggerPulseDuration / 2f)
@@ -217,7 +217,7 @@ namespace DarkTowerTron.Gameplay.Enemies
                 .OnUpdate(() =>
                 {
                     Color c = Color.Lerp(_staggerColor, profile.dangerPulseColor, lerpVal);
-                    SetAllColors(c);
+                    SetAllColors(c, emissionBoost: 1.6f);
                 });
         }
 
@@ -266,7 +266,7 @@ namespace DarkTowerTron.Gameplay.Enemies
         {
             for (int i = 0; i < _renderers.Length; i++)
             {
-                ApplyColorToRenderer(_renderers[i], _baseColors[i]);
+                ApplyColorToRenderer(_renderers[i], _baseColors[i], emissionBoost: 0f);
             }
         }
 
@@ -277,15 +277,15 @@ namespace DarkTowerTron.Gameplay.Enemies
             if (_flashTween != null && _flashTween.IsActive()) _flashTween.Kill();
         }
 
-        private void SetAllColors(Color c)
+        private void SetAllColors(Color c, float emissionBoost = 0f)
         {
             for (int i = 0; i < _renderers.Length; i++)
             {
-                ApplyColorToRenderer(_renderers[i], c);
+                ApplyColorToRenderer(_renderers[i], c, emissionBoost);
             }
         }
 
-        private void ApplyColorToRenderer(Renderer r, Color c)
+        private void ApplyColorToRenderer(Renderer r, Color c, float emissionBoost = 0f)
         {
             if (r == null) return;
 
@@ -296,6 +296,11 @@ namespace DarkTowerTron.Gameplay.Enemies
                 _propBlock.SetColor(ColorID, c);
             else
                 _propBlock.SetColor(BaseColorID, c);
+
+            if (r.sharedMaterial != null && r.sharedMaterial.HasProperty(EmissionColorID))
+            {
+                _propBlock.SetColor(EmissionColorID, emissionBoost > 0f ? c * emissionBoost : Color.black);
+            }
 
             r.SetPropertyBlock(_propBlock);
         }
