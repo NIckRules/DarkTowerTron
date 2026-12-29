@@ -104,6 +104,43 @@ namespace DarkTowerTron.Tests.EditMode
         }
 
         [Test]
+        public void Validator_AllowsReachabilityAcrossWideAerialAnchorChasm()
+        {
+            var bp = new ZoneBlueprint
+            {
+                zoneId = "WIDE_ANCHOR_REACH_TEST",
+                tileSize = 5f,
+                grid = new[]
+                {
+                    "..E.GV.X.."
+                }
+            };
+
+            BlueprintValidationResult result = ZoneBlueprintValidator.Validate(bp);
+            Assert.IsTrue(result.IsValid,
+                $"Expected wide chasm with aerial anchor 'V' to allow BFS reachability, got: {string.Join("; ", result.Errors)}");
+        }
+
+        [Test]
+        public void Validator_RejectsDoubleDashGapWithoutAerialAnchor()
+        {
+            var bp = new ZoneBlueprint
+            {
+                zoneId = "DOUBLE_GAP_REJECT_TEST",
+                tileSize = 5f,
+                grid = new[]
+                {
+                    "..E.GG.X.."
+                }
+            };
+
+            BlueprintValidationResult result = ZoneBlueprintValidator.Validate(bp);
+            Assert.IsFalse(result.IsValid, "Expected validator to reject double Dash Gap 'GG' without aerial anchor.");
+            Assert.IsTrue(result.Errors.Exists(e => e.Contains("not reachable")),
+                $"Expected reachability error, got: {string.Join("; ", result.Errors)}");
+        }
+
+        [Test]
         public void BuildFromJsonPath_DemoBlueprint_ProducesValidZonePrefab()
         {
             string jsonPath = ZoneBuilder.DefaultDemoBlueprint;

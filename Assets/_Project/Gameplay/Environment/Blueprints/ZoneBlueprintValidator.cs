@@ -201,6 +201,13 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
             return result;
         }
 
+        private static char GetCell(string[] grid, int rows, int maxCols, int c, int r)
+        {
+            if (r < 0 || r >= rows || c < 0 || c >= maxCols) return '#';
+            string rowStr = grid[r] ?? string.Empty;
+            return c < rowStr.Length ? rowStr[c] : '#';
+        }
+
         private static HashSet<Vector2Int> BfsWalkable(string[] grid, int rows, int maxCols, Vector2Int start)
         {
             var visited = new HashSet<Vector2Int>();
@@ -218,40 +225,43 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
                 {
                     int nc = cur.x + dc[i];
                     int nr = cur.y + dr[i];
-                    if (nr < 0 || nr >= rows || nc < 0 || nc >= maxCols)
-                        continue;
+                    char c1 = GetCell(grid, rows, maxCols, nc, nr);
 
-                    var next = new Vector2Int(nc, nr);
-                    if (visited.Contains(next))
-                        continue;
-
-                    string rowStr = grid[nr] ?? string.Empty;
-                    if (nc >= rowStr.Length)
-                        continue;
-
-                    if (IsWalkableChar(rowStr[nc]))
+                    // Step 1: Normal walk onto floor, or landing 1 tile from an aerial anchor 'V'
+                    if (IsWalkableChar(c1))
                     {
-                        visited.Add(next);
-                        queue.Enqueue(next);
+                        var next = new Vector2Int(nc, nr);
+                        if (visited.Add(next))
+                            queue.Enqueue(next);
                     }
-                    else if (IsGapChar(rowStr[nc]))
+                    else if (IsGapChar(c1))
                     {
-                        // Allow jumping straight across a single-tile Dash Gap ('G') or Aerial Anchor chasm ('V')
-                        int jc = nc + dc[i];
-                        int jr = nr + dr[i];
-                        if (jr < 0 || jr >= rows || jc < 0 || jc >= maxCols)
-                            continue;
+                        // Single-tile Gap Jump (5m Dash Gap from floor, or Air Dash from 'V' across 'G')
+                        int jc = cur.x + dc[i] * 2;
+                        int jr = cur.y + dr[i] * 2;
+                        if (IsWalkableChar(GetCell(grid, rows, maxCols, jc, jr)))
+                        {
+                            var land = new Vector2Int(jc, jr);
+                            if (visited.Add(land))
+                                queue.Enqueue(land);
+                        }
+                    }
 
-                        var land = new Vector2Int(jc, jr);
-                        if (visited.Contains(land))
-                            continue;
+                    // Aerial Anchor Zip along contiguous gap cells ('G'/'V'), up to 3 tiles (15m, within 25m scanner range)
+                    for (int step = 1; step <= 3; step++)
+                    {
+                        int zc = cur.x + dc[i] * step;
+                        int zr = cur.y + dr[i] * step;
+                        char ch = GetCell(grid, rows, maxCols, zc, zr);
+                        if (!IsGapChar(ch))
+                            break;
 
-                        string landRow = grid[jr] ?? string.Empty;
-                        if (jc >= landRow.Length || !IsWalkableChar(landRow[jc]))
-                            continue;
-
-                        visited.Add(land);
-                        queue.Enqueue(land);
+                        if (ch == 'V')
+                        {
+                            var anchorNode = new Vector2Int(zc, zr);
+                            if (visited.Add(anchorNode))
+                                queue.Enqueue(anchorNode);
+                        }
                     }
                 }
             }

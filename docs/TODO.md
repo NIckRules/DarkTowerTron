@@ -46,6 +46,7 @@ Single source of truth for active phases, deferred polish, and architectural deb
 - [x] Build `ZoneBuilder` Editor/CLI generator that instantiates `Tile_*_5x5` prefabs, fills `TileSocket` walls, wires `ArenaController` + `ArenaGate`s, and exports a top-down preview PNG.
 - [x] Add reusable arena template scene (`Assets/Scenes/Templates/Template_Arena.unity`), `ZoneSceneBuilder` playable scene assembly, automatic `Human` telemetry logging in `GameSession`, and multi-wave `Arena_Gauntlet_01` test scene.
 - [x] Add gap-aware blueprints (`'G'` / `'V'`), integer-snapped even/odd grid centering, `BP_Traversal_01.json` → `Arena_Traversal_01.unity`, and `TraversalCoursePlayModeTests`.
+- [x] Add wide aerial anchor chasm reachability (`'V'` over `10–15m` gaps), instant `Dash → Glory Kill → Dash` cooldown reset, `BotInputSource.TryAnchorGapZip()`, and S-curve traversal test (`BP_Traversal_02_AnchorTurn.json` → `Arena_Traversal_02.unity`).
 - [ ] Establish Blender headless Python CLI draft `.fbx` workflow aligned with 5×5m snap conventions and `PaletteService` material slots.
 
 ---

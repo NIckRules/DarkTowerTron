@@ -42,6 +42,7 @@ namespace DarkTowerTron.Gameplay.Player
         // Service Dependencies
         private IAudioService _audioService;
         private float _nextDashTime = 0f;
+        private Coroutine _dodgeCoroutine;
         private readonly Collider[] _projectileOverlapBuffer = new Collider[16];
 
         private void Awake()
@@ -70,8 +71,21 @@ namespace DarkTowerTron.Gameplay.Player
 
             if (_energy.SpendFocus(_stats.DashCost))
             {
-                StartCoroutine(DodgeRoutine());
+                _dodgeCoroutine = StartCoroutine(DodgeRoutine());
             }
+        }
+
+        public void ResetDashCooldown()
+        {
+            if (_dodgeCoroutine != null)
+            {
+                StopCoroutine(_dodgeCoroutine);
+                _dodgeCoroutine = null;
+            }
+
+            IsDashing = false;
+            IsInvulnerable = false;
+            _nextDashTime = 0f;
         }
 
         private IEnumerator DodgeRoutine()
@@ -119,6 +133,7 @@ namespace DarkTowerTron.Gameplay.Player
             IsInvulnerable = false;
             IsDashing = false;
             _nextDashTime = Time.time + _stats.DashCooldown;
+            _dodgeCoroutine = null;
         }
 
         private void CatchProjectiles()

@@ -32,6 +32,7 @@ namespace DarkTowerTron.Gameplay.Player
         private TargetScanner _scanner;
         private PlayerMotor _movement;
         private PlayerStats _stats;
+        private PlayerDodge _dodge;
         
         // Services
         private IAudioService _audioService;
@@ -47,6 +48,7 @@ namespace DarkTowerTron.Gameplay.Player
             _scanner = GetComponent<TargetScanner>();
             _movement = GetComponent<PlayerMotor>();
             _stats = GetComponent<PlayerStats>();
+            _dodge = GetComponent<PlayerDodge>();
         }
 
         private void Start()
@@ -101,7 +103,12 @@ namespace DarkTowerTron.Gameplay.Player
                 attackPos.y = targetPos.y;
             }
 
-            // 3. Safe Teleport
+            // 3. Reset Dash Cooldown & Safe Teleport
+            if (_dodge)
+            {
+                _dodge.ResetDashCooldown();
+            }
+
             if (_movement)
             {
                 _movement.Teleport(attackPos);

@@ -33,6 +33,10 @@ namespace DarkTowerTron.Gameplay.Player.Bot
         private float _reactionTimer;
         private float _dashCooldownTimer;
         private float _gloryKillCooldownTimer;
+        private bool _pendingPostAnchorDash;
+        private float _postAnchorDashTimer;
+        private float _postAnchorDashTimeout;
+        private Vector3 _postAnchorDashDir;
         private float _chaosChangeTimer;
         private Vector3 _chaosDir = Vector3.forward;
         private ICombatTarget _cachedTarget;
@@ -62,6 +66,10 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             _reactionTimer = 0f;
             _dashCooldownTimer = 0f;
             _gloryKillCooldownTimer = 0f;
+            _pendingPostAnchorDash = false;
+            _postAnchorDashTimer = 0f;
+            _postAnchorDashTimeout = 0f;
+            _postAnchorDashDir = Vector3.forward;
             _chaosChangeTimer = 0f;
             _cachedTarget = null;
             _cachedProjectileThreat = false;
@@ -357,6 +365,28 @@ namespace DarkTowerTron.Gameplay.Player.Bot
 
         private void RunLevelRunner()
         {
+            if (_pendingPostAnchorDash)
+            {
+                _postAnchorDashTimer -= Time.deltaTime;
+                _postAnchorDashTimeout -= Time.deltaTime;
+                LookDirection = _postAnchorDashDir;
+                MoveInput = new Vector2(_postAnchorDashDir.x, _postAnchorDashDir.z);
+                FirePrimary = false;
+                FireSecondary = false;
+
+                if (_postAnchorDashTimer <= 0f)
+                {
+                    _pendingPostAnchorDash = false;
+                    _dashCooldownTimer = 0.6f;
+                    OnDash?.Invoke();
+                }
+                else if (_postAnchorDashTimeout <= 0f)
+                {
+                    _pendingPostAnchorDash = false;
+                }
+                return;
+            }
+
             if (!IsTargetDead(_cachedTarget))
             {
                 bool waveActive = ServiceLocator.TryGet<IWaveService>(out var ws) && ws.IsWaveActive;
@@ -371,10 +401,98 @@ namespace DarkTowerTron.Gameplay.Player.Bot
 
             RunTraversal();
 
-            if (!HasCompletedWaypoints && config.enableDash && config.autoDashAcrossGaps && _dashCooldownTimer <= 0f)
+            if (!HasCompletedWaypoints && config.enableDash && config.autoDashAcrossGaps)
             {
-                TryGapDash();
+                if (TryAnchorGapZip()) return;
+                if (_dashCooldownTimer <= 0f)
+                    TryGapDash();
             }
+        }
+
+        private bool TryAnchorGapZip()
+        {
+            Vector3 forward = LookDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) return false;
+            forward.Normalize();
+
+            int groundMask = GameConstants.MASK_GROUND_ONLY;
+            Vector3 edgeOrigin = transform.position + forward * 2.2f + Vector3.up * 1.0f;
+            bool groundAhead = UnityEngine.Physics.Raycast(edgeOrigin, Vector3.down, 3.5f, groundMask, QueryTriggerInteraction.Ignore);
+            if (groundAhead) return false;
+
+            bool hasShortLanding = UnityEngine.Physics.Raycast(transform.position + forward * 6.0f + Vector3.up * 1.5f, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore)
+                                || UnityEngine.Physics.Raycast(transform.position + forward * 7.5f + Vector3.up * 1.5f, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore)
+                                || UnityEngine.Physics.Raycast(transform.position + forward * 8.5f + Vector3.up * 1.5f, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore);
+            if (hasShortLanding) return false;
+
+            ICombatTarget anchor = FindAnchorAhead(forward, 18f);
+            if (anchor == null) return false;
+
+            // Brake cleanly at the chasm ledge while lining up and staggering the anchor
+            MoveInput = Vector2.zero;
+            Vector3 toAnchor = anchor.transform.position - transform.position;
+            toAnchor.y = 0f;
+            Vector3 dir = toAnchor.sqrMagnitude > 0.001f ? toAnchor.normalized : forward;
+            LookDirection = dir;
+
+            if (anchor.IsStaggered)
+            {
+                FireSecondary = false;
+                FirePrimary = false;
+                if (_gloryKillCooldownTimer <= 0f)
+                {
+                    _gloryKillCooldownTimer = 0.45f;
+                    _pendingPostAnchorDash = true;
+                    _postAnchorDashTimer = 0.14f;
+                    _postAnchorDashTimeout = 1.2f;
+                    _postAnchorDashDir = dir;
+                    MoveInput = new Vector2(dir.x, dir.z);
+                    OnGloryKill?.Invoke();
+                }
+            }
+            else
+            {
+                FireSecondary = true;
+                FirePrimary = false;
+            }
+
+            return true;
+        }
+
+        private ICombatTarget FindAnchorAhead(Vector3 forward, float maxRange)
+        {
+            int enemyMask = GameConstants.LAYER_ENEMY >= 0 ? (1 << GameConstants.LAYER_ENEMY) : 0;
+            if (enemyMask == 0) return null;
+
+            int count = UnityEngine.Physics.OverlapSphereNonAlloc(transform.position, maxRange, _enemyBuffer, enemyMask);
+            ICombatTarget best = null;
+            float bestDist = float.MaxValue;
+
+            for (int i = 0; i < count; i++)
+            {
+                var col = _enemyBuffer[i];
+                if (col == null) continue;
+                if (col.GetComponentInParent<Prop_Anchor>() == null) continue;
+
+                var target = col.GetComponentInParent<ICombatTarget>();
+                if (IsTargetDead(target)) continue;
+
+                Vector3 toTarget = target.transform.position - transform.position;
+                toTarget.y = 0f;
+                float dist = toTarget.magnitude;
+                if (dist < 2.0f || dist > maxRange) continue;
+                if (Vector3.Dot(toTarget / dist, forward) <= 0.55f) continue;
+                if (!HasLineOfSight(target)) continue;
+
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    best = target;
+                }
+            }
+
+            return best;
         }
 
         private void TryGapDash()
@@ -389,20 +507,11 @@ namespace DarkTowerTron.Gameplay.Player.Bot
             bool groundAhead = UnityEngine.Physics.Raycast(edgeOrigin, Vector3.down, 3.5f, groundMask, QueryTriggerInteraction.Ignore);
             if (groundAhead) return;
 
-            Vector3 landOriginMid = transform.position + forward * 5.5f + Vector3.up * 1.5f;
-            Vector3 landOriginFar = transform.position + forward * 7.0f + Vector3.up * 1.5f;
-            bool hasLanding = UnityEngine.Physics.Raycast(landOriginMid, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore)
-                           || UnityEngine.Physics.Raycast(landOriginFar, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore);
+            bool hasLanding = UnityEngine.Physics.Raycast(transform.position + forward * 5.5f + Vector3.up * 1.5f, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore)
+                           || UnityEngine.Physics.Raycast(transform.position + forward * 7.0f + Vector3.up * 1.5f, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore)
+                           || UnityEngine.Physics.Raycast(transform.position + forward * 8.0f + Vector3.up * 1.5f, Vector3.down, 4.5f, groundMask, QueryTriggerInteraction.Ignore);
 
-            bool waypointAcrossGap = false;
-            if (waypoints != null && CurrentWaypointIndex < waypoints.Count)
-            {
-                Vector3 toWp = waypoints[CurrentWaypointIndex] - transform.position;
-                toWp.y = 0f;
-                waypointAcrossGap = toWp.magnitude > 2.5f && Vector3.Dot(toWp.normalized, forward) > 0.5f;
-            }
-
-            if (hasLanding || waypointAcrossGap)
+            if (hasLanding)
             {
                 _dashCooldownTimer = 0.8f;
                 OnDash?.Invoke();

@@ -236,7 +236,7 @@ namespace DarkTowerTron.Gameplay.Editor
                                 anchorIdx++;
                                 var anchor = (GameObject)PrefabUtility.InstantiatePrefab(anchorPrefab, root.transform);
                                 anchor.name = $"Prop_Anchor_Void_{anchorIdx:00}";
-                                anchor.transform.localPosition = localPos + new Vector3(0f, 1.8f, 0f);
+                                anchor.transform.localPosition = localPos + new Vector3(0f, 1.2f, 0f);
                             }
                             continue;
                         }
