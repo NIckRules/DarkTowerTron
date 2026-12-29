@@ -29,6 +29,8 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
     {
         public static bool IsVoidChar(char c) => c == '#' || c == ' ';
 
+        public static bool IsGapChar(char c) => c == 'G' || c == 'V';
+
         public static bool IsCornerChar(char c) => c == '1' || c == '2' || c == '3' || c == '4';
 
         public static bool IsFloorChar(char c)
@@ -55,7 +57,7 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
 
         public static bool IsWalkableChar(char c) => IsFloorChar(c) && c != 'P';
 
-        public static bool IsValidChar(char c) => IsVoidChar(c) || IsFloorChar(c);
+        public static bool IsValidChar(char c) => IsVoidChar(c) || IsGapChar(c) || IsFloorChar(c);
 
         /// <summary>
         /// Converts a blueprint grid cell (row, col) to local Unity XZ coordinates
@@ -63,8 +65,10 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
         /// </summary>
         public static Vector3 CellToLocalPosition(int row, int col, int rowCount, int colCount, float tileSize)
         {
-            float halfCols = (colCount - 1) * 0.5f;
-            float halfRows = (rowCount - 1) * 0.5f;
+            // Use integer division so every tile always snaps to an exact integer multiple of tileSize
+            // (prevents banker's-rounding collisions in ZoneWallBaker on even-sized grids).
+            int halfCols = colCount / 2;
+            int halfRows = rowCount / 2;
             float x = (col - halfCols) * tileSize;
             float z = (halfRows - row) * tileSize;
             return new Vector3(x, 0f, z);
@@ -162,8 +166,9 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
                             requiredReachable.Add((cell, ch));
                             break;
                         case 'A':
+                        case 'V':
                             result.AnchorCount++;
-                            requiredReachable.Add((cell, ch));
+                            if (ch == 'A') requiredReachable.Add((cell, ch));
                             break;
                         case 'T':
                             requiredReachable.Add((cell, ch));
@@ -224,11 +229,30 @@ namespace DarkTowerTron.Gameplay.Environment.Blueprints
                     if (nc >= rowStr.Length)
                         continue;
 
-                    if (!IsWalkableChar(rowStr[nc]))
-                        continue;
+                    if (IsWalkableChar(rowStr[nc]))
+                    {
+                        visited.Add(next);
+                        queue.Enqueue(next);
+                    }
+                    else if (IsGapChar(rowStr[nc]))
+                    {
+                        // Allow jumping straight across a single-tile Dash Gap ('G') or Aerial Anchor chasm ('V')
+                        int jc = nc + dc[i];
+                        int jr = nr + dr[i];
+                        if (jr < 0 || jr >= rows || jc < 0 || jc >= maxCols)
+                            continue;
 
-                    visited.Add(next);
-                    queue.Enqueue(next);
+                        var land = new Vector2Int(jc, jr);
+                        if (visited.Contains(land))
+                            continue;
+
+                        string landRow = grid[jr] ?? string.Empty;
+                        if (jc >= landRow.Length || !IsWalkableChar(landRow[jc]))
+                            continue;
+
+                        visited.Add(land);
+                        queue.Enqueue(land);
+                    }
                 }
             }
 

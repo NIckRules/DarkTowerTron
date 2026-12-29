@@ -84,6 +84,26 @@ namespace DarkTowerTron.Tests.EditMode
         }
 
         [Test]
+        public void Validator_AllowsReachabilityAcrossSingleTileDashGap()
+        {
+            var bp = new ZoneBlueprint
+            {
+                zoneId = "GAP_REACH_TEST",
+                tileSize = 5f,
+                grid = new[]
+                {
+                    "..X..",
+                    "##G##",
+                    "..E.."
+                }
+            };
+
+            BlueprintValidationResult result = ZoneBlueprintValidator.Validate(bp);
+            Assert.IsTrue(result.IsValid,
+                $"Expected single-tile Dash Gap 'G' to allow BFS reachability, got: {string.Join("; ", result.Errors)}");
+        }
+
+        [Test]
         public void BuildFromJsonPath_DemoBlueprint_ProducesValidZonePrefab()
         {
             string jsonPath = ZoneBuilder.DefaultDemoBlueprint;

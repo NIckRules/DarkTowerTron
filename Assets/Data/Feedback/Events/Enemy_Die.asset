@@ -14,3 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   commands:
   - {fileID: 11400000, guid: 2f5828803fa1ee747a9b1585bc26739a, type: 2}
+  - {fileID: 11400000, guid: d77f0001000000000000000000000004, type: 2}
+  - {fileID: 11400000, guid: d77f0001000000000000000000000001, type: 2}

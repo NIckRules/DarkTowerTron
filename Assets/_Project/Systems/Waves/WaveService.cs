@@ -17,7 +17,12 @@ namespace DarkTowerTron.Systems.Waves
         [SerializeField] private EnemyKilledEventChannelSO _enemyKilledEvent;
 
         [Header("Broadcasting (Outputs)")]
+        [SerializeField] private VoidEventChannelSO _waveStartedEvent;
         [SerializeField] private VoidEventChannelSO _waveCompleteEvent; // Optional: For global audio cues
+
+        [Header("Spawn Telegraph")]
+        [SerializeField] private GameObject _spawnTelegraphPrefab;
+        [SerializeField] private float _spawnTelegraphDelay = 0.55f;
         //[SerializeField] private StringEventChannelSO _announcementEvent; // Optional: HUD Text
 
         // --- IWaveService State ---
@@ -27,6 +32,7 @@ namespace DarkTowerTron.Systems.Waves
         private int _enemiesRemaining = 0;
         private int _essentialEnemiesAlive = 0;
         private int _gruntsAlive = 0;
+        private int _pendingSpawns = 0;
         private bool _isSpawningMain = false;
         private Coroutine _gruntRoutine;
         private IPoolService _pool;
@@ -65,6 +71,7 @@ namespace DarkTowerTron.Systems.Waves
             _enemiesRemaining = 0;
             _essentialEnemiesAlive = 0;
             _gruntsAlive = 0;
+            _pendingSpawns = 0;
         }
 
         // --- Implementation ---
@@ -85,9 +92,11 @@ namespace DarkTowerTron.Systems.Waves
 
         public void CancelWave()
         {
+            bool wasActive = IsWaveActive;
             IsWaveActive = false;
             StopAllCoroutines();
             ClearTrackedEnemies();
+            if (wasActive) _waveCompleteEvent?.RaiseEvent();
         }
 
         // --- Logic ---
@@ -96,6 +105,7 @@ namespace DarkTowerTron.Systems.Waves
         {
             IsWaveActive = true;
             ClearTrackedEnemies();
+            _waveStartedEvent?.RaiseEvent();
 
             // 1. Announce Logic (Handled by ArenaController mostly, but if Service does it:)
             // _announcementEvent?.RaiseEvent(wave.waveName);
@@ -135,7 +145,7 @@ namespace DarkTowerTron.Systems.Waves
             }
 
             // Wait for Total Clear
-            yield return new WaitUntil(() => _enemiesRemaining <= 0);
+            yield return new WaitUntil(() => _enemiesRemaining <= 0 && _pendingSpawns <= 0);
         }
 
         // --- STRATEGY 2: REINFORCEMENT (Infinite Grunts) ---
@@ -157,7 +167,7 @@ namespace DarkTowerTron.Systems.Waves
             _isSpawningMain = false;
 
             // Wait for VIPs to die (Grunts don't matter for victory condition)
-            yield return new WaitUntil(() => _essentialEnemiesAlive <= 0);
+            yield return new WaitUntil(() => _essentialEnemiesAlive <= 0 && _pendingSpawns <= 0);
 
             // Stop Grunts
             if (_gruntRoutine != null) StopCoroutine(_gruntRoutine);
@@ -227,6 +237,45 @@ namespace DarkTowerTron.Systems.Waves
                 }
             }
 
+            if (_spawnTelegraphPrefab != null && _spawnTelegraphDelay > 0f)
+            {
+                _pendingSpawns++;
+                StartCoroutine(SpawnWithTelegraphRoutine(prefab, pos, rot, isEssential));
+                return;
+            }
+
+            FinishSpawnEnemy(prefab, pos, rot, isEssential);
+        }
+
+        private IEnumerator SpawnWithTelegraphRoutine(GameObject prefab, Vector3 pos, Quaternion rot, bool isEssential)
+        {
+            Vector3 ringPos = new Vector3(pos.x, 0.08f, pos.z);
+            float cleanupDelay = _spawnTelegraphDelay + 0.8f;
+
+            GameObject ring = _pool != null
+                ? _pool.Spawn(_spawnTelegraphPrefab, ringPos, Quaternion.identity)
+                : Instantiate(_spawnTelegraphPrefab, ringPos, Quaternion.identity);
+
+            if (ring != null)
+            {
+                var psList = ring.GetComponentsInChildren<ParticleSystem>(true);
+                for (int i = 0; i < psList.Length; i++)
+                    psList[i].Play();
+
+                if (_pool != null) _pool.Despawn(ring, cleanupDelay);
+                else Destroy(ring, cleanupDelay);
+            }
+
+            yield return new WaitForSeconds(_spawnTelegraphDelay);
+
+            _pendingSpawns = Mathf.Max(0, _pendingSpawns - 1);
+            if (!IsWaveActive) yield break;
+
+            FinishSpawnEnemy(prefab, pos, rot, isEssential);
+        }
+
+        private void FinishSpawnEnemy(GameObject prefab, Vector3 pos, Quaternion rot, bool isEssential)
+        {
             GameObject instance;
             if (_pool != null) instance = _pool.Spawn(prefab, pos, rot);
             else instance = Instantiate(prefab, pos, rot);

@@ -3,6 +3,7 @@ using UnityEngine.SceneManagement;
 using DarkTowerTron.Core;
 using DarkTowerTron.Core.Events;
 using DarkTowerTron.Core.Physics; // For UnityCharacterMover
+using DarkTowerTron.Gameplay.Cameras;
 using DarkTowerTron.Gameplay.Environment; // For PlayerStart
 using DarkTowerTron.Gameplay.Player; // For PlayerController
 using DarkTowerTron.Gameplay.Player.Bot;
@@ -266,6 +267,9 @@ namespace DarkTowerTron.Systems.GameModes
                 _player.transform.position = targetPoint.position;
             }
             _player.transform.rotation = targetPoint.rotation;
+
+            if (CameraRig.Instance != null)
+                CameraRig.Instance.SnapToTarget();
 
             // --- 3. Resolve Music Context ---
             // Check if this spawn point belongs to a specific Zone

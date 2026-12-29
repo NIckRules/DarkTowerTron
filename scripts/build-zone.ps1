@@ -1,6 +1,7 @@
 param(
     [string]$Blueprint = 'Assets/Data/Blueprints/BP_Arena_Demo.json',
     [switch]$WithGraphics,
+    [switch]$RebuildTemplate,
     [string]$UnityPath = ''
 )
 
@@ -41,7 +42,8 @@ if (Test-Path $logPath) { Remove-Item $logPath -Force }
 
 $gfxArg = if ($WithGraphics) { '' } else { '-nographics ' }
 $previewArg = if ($WithGraphics) { ' -renderPreview' } else { '' }
-$argString = "-batchmode ${gfxArg}-projectPath `"$repoRoot`" -executeMethod DarkTowerTron.Gameplay.Editor.ZoneBuilder.BuildFromCLI -blueprint `"$Blueprint`"$previewArg -logFile `"$logPath`""
+$templateArg = if ($RebuildTemplate) { ' -rebuildTemplate' } else { '' }
+$argString = "-batchmode ${gfxArg}-projectPath `"$repoRoot`" -executeMethod DarkTowerTron.Gameplay.Editor.ZoneBuilder.BuildFromCLI -blueprint `"$Blueprint`"$previewArg$templateArg -logFile `"$logPath`""
 
 Write-Host "[ZoneBuilder] Building '$Blueprint' (WithGraphics=$WithGraphics)..." -ForegroundColor Cyan
 

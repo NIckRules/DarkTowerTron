@@ -45,16 +45,18 @@ Single source of truth for active phases, deferred polish, and architectural deb
 - [x] Design readable JSON/ASCII `ZoneBlueprint` schema for co-designing modular 5×5m rooms in chat.
 - [x] Build `ZoneBuilder` Editor/CLI generator that instantiates `Tile_*_5x5` prefabs, fills `TileSocket` walls, wires `ArenaController` + `ArenaGate`s, and exports a top-down preview PNG.
 - [x] Add reusable arena template scene (`Assets/Scenes/Templates/Template_Arena.unity`), `ZoneSceneBuilder` playable scene assembly, automatic `Human` telemetry logging in `GameSession`, and multi-wave `Arena_Gauntlet_01` test scene.
+- [x] Add gap-aware blueprints (`'G'` / `'V'`), integer-snapped even/odd grid centering, `BP_Traversal_01.json` → `Arena_Traversal_01.unity`, and `TraversalCoursePlayModeTests`.
 - [ ] Establish Blender headless Python CLI draft `.fbx` workflow aligned with 5×5m snap conventions and `PaletteService` material slots.
 
 ---
 
 ## Polish & Audio Backlog
-- [ ] **Room 2 music transition delay/cut:** Switch music `.wav` stems to Vorbis + Streaming / Preload Audio Data, schedule stems together via `PlayScheduled(AudioSettings.dspTime + 0.05)`, and add A/B dual-deck 4-stem crossfade in `MusicManager`.
+- [x] **Room 2 music transition delay/cut (dual-deck crossfade):** Upgraded `MusicManager` to A/B dual-deck 4-stem crossfade with `PlayScheduled(AudioSettings.dspTime + 0.05)` (Vorbis streaming import tuning on `.wav` stems still optional polish).
+- [x] Snap `CameraRig` to player on `MovePlayerToStart()` so frame 0 doesn't peek across the floor edge.
+- [x] Wire Focus combat decay (`Event_Wave_Started`), spawn telegraph ring (`VFX_Spawn_Ring.prefab`), and hit/death `FeedbackConfigurationSO` assets (VFX/SFX/Shake/HitStop) on Player & 4 enemy prefabs.
 - [ ] Repair `Prop_Explosive_Barrel.prefab`: replace missing material GUID (`1a0fad096e911c14fab81f73ccd6ac38`, renders magenta) and wire `DamageReceiver` + `EnemyVisuals` (`Enemy_Visual_Default.asset`) required by `Prop_Explosive.cs`.
 - [x] Fix `Prop_Gate_Laser.prefab` open retraction height (`_openLocalPos.y`: `-2` → `-3`) and toggle `_movingPart` colliders in `ArenaGate` so opened laser gates never leave a blocking curb.
 - [ ] Verify exit gate wiring & close speed in `0_Intro.unity` (Arena 1 / Gap / Arena 2) so fast players cannot dash out of an uncleared room before gates lock.
-- [ ] Snap Cinemachine camera to player on `BeginGame()` in `0_Intro.unity` so frame 0 doesn't peek across the floor edge.
 - [ ] Wire `UIView` components explicitly on `GameOverPanel`, `VictoryPanel`, `PausePanel`, `TutorialPanel`, and `HUD_Group` inside `UI_Overlay_HUD.prefab` / `[SYSTEM].prefab` (keeping `UIManager` runtime auto-resolution strictly as fallback).
 - [ ] Update stale `m_TargetAssemblyTypeName` strings in `UI_Overlay_HUD.prefab` (`DarkTowerTron.Managers.GameSession` → `DarkTowerTron.Systems.GameModes.GameSession`).
 - [ ] Prune legacy remote branches on GitHub (`origin/feature/modular-level-design`, `origin/origin/feature/service-locator`).

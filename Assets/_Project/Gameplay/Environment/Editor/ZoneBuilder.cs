@@ -75,6 +75,7 @@ namespace DarkTowerTron.Gameplay.Editor
             string[] args = System.Environment.GetCommandLineArgs();
             string blueprintPath = DefaultDemoBlueprint;
             bool renderPreview = false;
+            bool rebuildTemplate = false;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -87,9 +88,18 @@ namespace DarkTowerTron.Gameplay.Editor
                 {
                     renderPreview = true;
                 }
+                else if (args[i].Equals("-rebuildTemplate", StringComparison.OrdinalIgnoreCase))
+                {
+                    rebuildTemplate = true;
+                }
             }
 
-            Debug.Log($"[ZoneBuilder] CLI build starting: blueprint='{blueprintPath}', renderPreview={renderPreview}");
+            if (rebuildTemplate)
+            {
+                ZoneSceneBuilder.EnsureTemplateSceneExists(forceRebuild: true);
+            }
+
+            Debug.Log($"[ZoneBuilder] CLI build starting: blueprint='{blueprintPath}', renderPreview={renderPreview}, rebuildTemplate={rebuildTemplate}");
             GameObject prefab = null;
             try
             {
@@ -192,6 +202,7 @@ namespace DarkTowerTron.Gameplay.Editor
 
                 var tileLookup = new Dictionary<Vector2Int, TileInfo>();
                 var cellChars = new Dictionary<Vector2Int, char>();
+                var gapCells = new HashSet<Vector2Int>();
                 var spawnPoints = new List<Transform>();
                 var gates = new List<ArenaGate>();
 
@@ -214,10 +225,24 @@ namespace DarkTowerTron.Gameplay.Editor
                     for (int c = 0; c < rowStr.Length; c++)
                     {
                         char ch = rowStr[c];
-                        if (!ZoneBlueprintValidator.IsFloorChar(ch)) continue;
-
                         Vector2Int cell = new Vector2Int(c, r);
                         Vector3 localPos = ZoneBlueprintValidator.CellToLocalPosition(r, c, rows, maxCols, bp.tileSize);
+
+                        if (ZoneBlueprintValidator.IsGapChar(ch))
+                        {
+                            gapCells.Add(cell);
+                            if (ch == 'V' && anchorPrefab != null)
+                            {
+                                anchorIdx++;
+                                var anchor = (GameObject)PrefabUtility.InstantiatePrefab(anchorPrefab, root.transform);
+                                anchor.name = $"Prop_Anchor_Void_{anchorIdx:00}";
+                                anchor.transform.localPosition = localPos + new Vector3(0f, 1.8f, 0f);
+                            }
+                            continue;
+                        }
+
+                        if (!ZoneBlueprintValidator.IsFloorChar(ch)) continue;
+
                         cellChars[cell] = ch;
 
                         bool isCorner = ZoneBlueprintValidator.IsCornerChar(ch);
@@ -326,6 +351,27 @@ namespace DarkTowerTron.Gameplay.Editor
                 OpenDoorwaySockets(entryCell, entryOutDir, tileLookup, cellChars, root.transform, openExterior: !bp.closeEntryBackWall);
                 if (validation.HasExit)
                     OpenDoorwaySockets(exitCell, exitOutDir, tileLookup, cellChars, root.transform, openExterior: true);
+
+                // Keep all tile edges facing Dash Gaps ('G') or Aerial Anchor chasms ('V') completely open (no blocking walls)
+                if (gapCells.Count > 0)
+                {
+                    foreach (var kvp in tileLookup)
+                    {
+                        TileInfo tile = kvp.Value;
+                        if (tile == null || tile.sockets == null) continue;
+                        Vector3 tileLocal = root.transform.InverseTransformPoint(tile.transform.position);
+                        foreach (var socket in tile.sockets)
+                        {
+                            if (socket == null || socket.category == SocketCategory.Wall_Diagonal_5x5) continue;
+                            Vector3 dir = root.transform.InverseTransformPoint(socket.transform.position) - tileLocal;
+                            Vector2Int neighborCell = kvp.Key + DirToGridDelta(dir);
+                            if (gapCells.Contains(neighborCell))
+                            {
+                                socket.category = SocketCategory.Open_Connector;
+                            }
+                        }
+                    }
+                }
 
                 // Place optional ArenaGates on Entry and Exit doorways when waves are configured
                 bool hasWaves = bp.waveAssetPaths != null && bp.waveAssetPaths.Length > 0;

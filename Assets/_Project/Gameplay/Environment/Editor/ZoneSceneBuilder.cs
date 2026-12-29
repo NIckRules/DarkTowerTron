@@ -23,7 +23,9 @@ namespace DarkTowerTron.Gameplay.Editor
         private const string VoidPrefabPath = "Assets/Prefabs/Environment/Props/Prop_Trigger_Void.prefab";
         private const string VictoryEventPath = "Assets/Data/Events/System/Event_Game_Victory.asset";
         private const string EnemyKilledEventPath = "Assets/Data/Events/Combat/Event_EnemyKilled.asset";
+        private const string WaveStartedEventPath = "Assets/Data/Events/Event_Wave_Started.asset";
         private const string WaveClearedEventPath = "Assets/Data/Events/Event_Wave_Cleared.asset";
+        private const string SpawnTelegraphPrefabPath = "Assets/Prefabs/VFX/VFX_Spawn_Ring.prefab";
 
         [MenuItem("Tools/DarkTowerTron/Rebuild Arena Template Scene")]
         public static void RebuildTemplateScene()
@@ -58,11 +60,17 @@ namespace DarkTowerTron.Gameplay.Editor
             var waveService = wsGo.AddComponent<WaveService>();
             var wsSO = new SerializedObject(waveService);
             var killedEvent = AssetDatabase.LoadAssetAtPath<EnemyKilledEventChannelSO>(EnemyKilledEventPath);
+            var startedEvent = AssetDatabase.LoadAssetAtPath<VoidEventChannelSO>(WaveStartedEventPath);
             var clearedEvent = AssetDatabase.LoadAssetAtPath<VoidEventChannelSO>(WaveClearedEventPath);
+            var telegraphPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SpawnTelegraphPrefabPath);
             if (killedEvent != null)
                 wsSO.FindProperty("_enemyKilledEvent").objectReferenceValue = killedEvent;
+            if (startedEvent != null)
+                wsSO.FindProperty("_waveStartedEvent").objectReferenceValue = startedEvent;
             if (clearedEvent != null)
                 wsSO.FindProperty("_waveCompleteEvent").objectReferenceValue = clearedEvent;
+            if (telegraphPrefab != null)
+                wsSO.FindProperty("_spawnTelegraphPrefab").objectReferenceValue = telegraphPrefab;
             wsSO.ApplyModifiedPropertiesWithoutUndo();
 
             if (!EditorSceneManager.SaveScene(scene, TemplateScenePath))

@@ -232,8 +232,8 @@ MonoBehaviour:
   _aimTarget: {fileID: 4425325359700831873}
   _magnetismRadius: 0.75
   _keepPlayerGrounded: 1
-  _hitFeedback: {fileID: 0}
-  _deathFeedback: {fileID: 0}
+  _hitFeedback: {fileID: 11400000, guid: d77f0002000000000000000000000001, type: 2}
+  _deathFeedback: {fileID: 11400000, guid: c03ec4f2ceb972b48aa750009742664c, type: 2}
 --- !u!114 &5013621522111226085
 MonoBehaviour:
   m_ObjectHideFlags: 0

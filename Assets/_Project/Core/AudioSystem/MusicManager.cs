@@ -6,73 +6,155 @@ namespace DarkTowerTron.Core.AudioSystem
 {
     public class MusicManager : MonoBehaviour
     {
+        private const int LayerCount = 4;
+
         [Header("Configuration")]
         [SerializeField] private AudioMixerGroup _musicMixerGroup;
+        [SerializeField] private float _crossfadeDuration = 0.8f;
 
-        private AudioSource[] _stemSources;
-        private MusicProfileSO _currentProfile; // CHANGED from ThemeSO
+        private AudioSource[][] _decks;
+        private int _activeDeck = 0;
+        private float _crossfadeProgress = 1f;
+        private bool _isCrossfading = false;
+        private MusicProfileSO _currentProfile;
 
-        private void Awake() => InitializeStemSources();
+        private void Awake() => InitializeDecks();
 
-        private void InitializeStemSources()
+        private void InitializeDecks()
         {
             foreach (Transform child in transform) Destroy(child.gameObject);
 
-            int layerCount = 4;
-            _stemSources = new AudioSource[layerCount];
-
-            for (int i = 0; i < layerCount; i++)
+            _decks = new AudioSource[2][];
+            for (int d = 0; d < 2; d++)
             {
-                GameObject child = new GameObject($"Stem_Source_{((MusicLayer)i)}");
-                child.transform.SetParent(transform);
+                _decks[d] = new AudioSource[LayerCount];
+                string deckName = d == 0 ? "DeckA" : "DeckB";
 
-                AudioSource source = child.AddComponent<AudioSource>();
-                source.outputAudioMixerGroup = _musicMixerGroup;
-                source.loop = true;
-                source.playOnAwake = false;
-                source.volume = 0f;
-                source.spatialBlend = 0f;
+                for (int i = 0; i < LayerCount; i++)
+                {
+                    GameObject child = new GameObject($"{deckName}_Stem_{((MusicLayer)i)}");
+                    child.transform.SetParent(transform);
 
-                _stemSources[i] = source;
+                    AudioSource source = child.AddComponent<AudioSource>();
+                    source.outputAudioMixerGroup = _musicMixerGroup;
+                    source.loop = true;
+                    source.playOnAwake = false;
+                    source.volume = 0f;
+                    source.spatialBlend = 0f;
+
+                    _decks[d][i] = source;
+                }
             }
         }
 
-        // 1. Load the Clips
+        // 1. Load clips onto the inactive deck and schedule all stems together for seamless A/B crossfade
         public void PlayProfile(MusicProfileSO profile)
         {
             if (profile == null || profile == _currentProfile) return;
             _currentProfile = profile;
 
-            // Stop, Swap, Sync-Play
-            for (int i = 0; i < _stemSources.Length; i++)
+            if (_decks == null) InitializeDecks();
+
+            int incomingDeck = 1 - _activeDeck;
+            AudioSource[] incoming = _decks[incomingDeck];
+
+            double startDspTime = AudioSettings.dspTime + 0.05;
+            for (int i = 0; i < incoming.Length; i++)
             {
-                _stemSources[i].Stop();
-                _stemSources[i].clip = profile.GetClip(i);
+                AudioSource src = incoming[i];
+                src.DOKill();
+                src.Stop();
+                src.clip = profile.GetClip(i);
+                src.volume = 0f;
+
+                if (src.clip != null)
+                {
+                    src.PlayScheduled(startDspTime);
+                }
             }
 
-            // Sync Play
-            for (int i = 0; i < _stemSources.Length; i++)
+            _activeDeck = incomingDeck;
+            _crossfadeProgress = _crossfadeDuration > 0.001f ? 0f : 1f;
+            _isCrossfading = _crossfadeProgress < 1f;
+
+            if (!_isCrossfading)
             {
-                if (_stemSources[i].clip != null) _stemSources[i].Play();
+                StopDeck(_decks[1 - _activeDeck]);
             }
         }
 
         // 2. Apply Volumes (Called every frame by AudioService)
         public void SyncVolumes(float[] targetVolumes)
         {
-            if (targetVolumes.Length != _stemSources.Length) return;
+            if (_decks == null || targetVolumes == null || targetVolumes.Length != LayerCount) return;
 
-            for (int i = 0; i < _stemSources.Length; i++)
+            if (_isCrossfading)
             {
-                // Smooth lerp to avoid popping if intensity jumps
-                _stemSources[i].volume = Mathf.Lerp(_stemSources[i].volume, targetVolumes[i], Time.deltaTime * 3f);
+                float step = _crossfadeDuration > 0.001f ? Time.unscaledDeltaTime / _crossfadeDuration : 1f;
+                _crossfadeProgress = Mathf.Min(1f, _crossfadeProgress + step);
+            }
+
+            float activeWeight = _crossfadeProgress;
+            float inactiveWeight = 1f - _crossfadeProgress;
+
+            AudioSource[] active = _decks[_activeDeck];
+            AudioSource[] outgoing = _decks[1 - _activeDeck];
+
+            for (int i = 0; i < LayerCount; i++)
+            {
+                if (active[i] != null)
+                {
+                    float target = targetVolumes[i] * activeWeight;
+                    active[i].volume = Mathf.Lerp(active[i].volume, target, Time.unscaledDeltaTime * 6f);
+                }
+
+                if (outgoing[i] != null && outgoing[i].isPlaying)
+                {
+                    outgoing[i].volume = Mathf.MoveTowards(outgoing[i].volume, 0f, Time.unscaledDeltaTime * (1f / Mathf.Max(0.1f, _crossfadeDuration)));
+                    if (inactiveWeight <= 0.001f && outgoing[i].volume <= 0.001f)
+                    {
+                        outgoing[i].Stop();
+                    }
+                }
+            }
+
+            if (_isCrossfading && _crossfadeProgress >= 1f)
+            {
+                _isCrossfading = false;
+                StopDeck(outgoing);
             }
         }
 
         public void StopMusic(float duration)
         {
-            foreach (var source in _stemSources)
-                source.DOFade(0f, duration).OnComplete(() => source.Stop());
+            if (_decks == null) return;
+            _isCrossfading = false;
+            _currentProfile = null;
+
+            for (int d = 0; d < _decks.Length; d++)
+            {
+                for (int i = 0; i < _decks[d].Length; i++)
+                {
+                    AudioSource source = _decks[d][i];
+                    if (source == null) continue;
+                    source.DOKill();
+                    source.DOFade(0f, duration).OnComplete(() => source.Stop());
+                }
+            }
+        }
+
+        private static void StopDeck(AudioSource[] deck)
+        {
+            if (deck == null) return;
+            for (int i = 0; i < deck.Length; i++)
+            {
+                if (deck[i] != null)
+                {
+                    deck[i].DOKill();
+                    deck[i].volume = 0f;
+                    deck[i].Stop();
+                }
+            }
         }
     }
 }

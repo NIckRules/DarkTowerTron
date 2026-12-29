@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Tests/Arena_Gauntlet_01.unity
     guid: 8e832eff1e6bf8841bbea4f56a00dea4
+  - enabled: 1
+    path: Assets/Scenes/Tests/Arena_Traversal_01.unity
+    guid: 4316d30f39577504eaebfed5a54062e1
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 14745409b882ae041994aad506d6aebb,
       type: 3}

@@ -1221,8 +1221,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   startWithHull: 1
   _aimTarget: {fileID: 6510081702476418290}
-  _damageFeedback: {fileID: 0}
-  _deathFeedback: {fileID: 0}
+  _damageFeedback: {fileID: 11400000, guid: d77f0002000000000000000000000002, type: 2}
+  _deathFeedback: {fileID: 11400000, guid: d77f0002000000000000000000000003, type: 2}
   _gritEvent: {fileID: 11400000, guid: 13e14b718845bef499bf0df448e608af, type: 2}
   _hullEvent: {fileID: 11400000, guid: 4823a310732ff2e47926091df574fe19, type: 2}
   _playerHitEvent: {fileID: 11400000, guid: 337b2d3cfc7ca4c4e9ed8875aad7e3a4, type: 2}
